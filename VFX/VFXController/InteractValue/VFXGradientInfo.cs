@@ -1,41 +1,30 @@
 ﻿using UnityEngine;
 using UnityEngine.VFX.Utility;
 
-[System.Serializable]
-public sealed class VFXGradientInfo : VFXValueInfo
+namespace Salmeun.VFX
 {
-    public VFXGradientInfo(ExposedProperty property, Gradient value)
+    [System.Serializable]
+    public sealed class VFXGradientInfo : VFXValueInfo
     {
-        vfxGradient = new VFXGradient(property, value);
-    }
-    [SerializeField] private VFXGradient vfxGradient;
+        public VFXGradientInfo(ExposedProperty property, Gradient value)
+        {
+            vfxGradient = new VFXGradient(property, value);
+        }
 
-    [SerializeField] private Gradient start;
-    [SerializeField] private Gradient end;
+        [SerializeField] private VFXGradient vfxGradient;
+        [SerializeField] private Gradient start;
+        [SerializeField] private Gradient end;
 
-    public override VFXPropertyType GetPropertyType()
-    {
-        return vfxGradient.propertyType;
-    }
+        public Gradient Value => vfxGradient.value;
 
-    public Gradient Value => vfxGradient.value;
-    public override ExposedProperty GetExposedPropertyID()
-    {
-        return vfxGradient.exposedProperty;
-    }
+        public override VFXPropertyType GetPropertyType() => vfxGradient.propertyType;
 
-    public override void Reset()
-    {
-        vfxGradient.value = start;
-    }
+        public override ExposedProperty GetExposedPropertyID() => vfxGradient.exposedProperty;
 
-    public void SaveStartValue(Gradient startValue)
-    {
-        start = startValue;
-    }
+        public override void Reset() => vfxGradient.value = start;
 
-    public void ConvertToEnd()
-    {
-        vfxGradient.value = end;
+        public void SaveStartValue(Gradient startValue) => start = startValue;
+
+        public void ConvertToEnd() => vfxGradient.value = end;
     }
 }

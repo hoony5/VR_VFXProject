@@ -1,44 +1,47 @@
-﻿using System;
-using System.Collections;
-using NaughtyAttributes;
+﻿using System.Collections;
 using UnityEngine;
 
-public class CustomCoroutineTest : MonoBehaviour
+namespace Salmeun.Coroutine
 {
-    public bool keepGoining;
-    private CustomCoroutine _coroutine = new CustomCoroutine();
-    [Button]
-    void TsetStartCoroutine()
+    public sealed class CustomCoroutineTest : MonoBehaviour
     {
-        _coroutine.StartCoroutine(HypeBoy(), new CustomCoroutineToken());
-    }
+        [SerializeField] private bool keepGoing;
 
-    [Button]
-    void SetToken()
-    {
-        _coroutine.SetToken(0, new CustomCoroutineToken(){keepGoing = keepGoining});
-    }
+        private readonly CustomCoroutine _coroutine = new();
 
-    private void Update()
-    {
-        _coroutine.Update();
-    }
-
-    IEnumerator HypeBoy()
-    {
-        while (true)
+        [ContextMenu("Test StartCoroutine")]
+        private void TestStartCoroutine()
         {
-            Debug.Log("1");
-            yield return Ditto();
-            Debug.Log("4");
+            _coroutine.StartCoroutine(HypeBoy(), new CustomCoroutineToken());
         }
-    }
 
-    IEnumerator Ditto()
-    {
-        yield return 1;
-        Debug.Log("2");
-        yield return null;
-        Debug.Log("3");
+        [ContextMenu("Set Token")]
+        private void TestSetToken()
+        {
+            _coroutine.SetToken(0, new CustomCoroutineToken { KeepGoing = keepGoing });
+        }
+
+        private void Update()
+        {
+            _coroutine.Update();
+        }
+
+        private IEnumerator HypeBoy()
+        {
+            while (true)
+            {
+                Debug.Log("1");
+                yield return Ditto();
+                Debug.Log("4");
+            }
+        }
+
+        private IEnumerator Ditto()
+        {
+            yield return 1;
+            Debug.Log("2");
+            yield return null;
+            Debug.Log("3");
+        }
     }
 }

@@ -1,40 +1,30 @@
 ﻿using UnityEngine;
 using UnityEngine.VFX.Utility;
 
-[System.Serializable]
-public sealed class VFXStringInfo : VFXValueInfo
+namespace Salmeun.VFX
 {
-    public VFXStringInfo(ExposedProperty property)
+    [System.Serializable]
+    public sealed class VFXStringInfo : VFXValueInfo
     {
-        vfxString = new VFXString(property);
-    }
-    [SerializeField] private VFXString vfxString;
-    
-    [SerializeField] private ExposedProperty start;
-    [SerializeField] private ExposedProperty end;
+        public VFXStringInfo(ExposedProperty property)
+        {
+            vfxString = new VFXString(property);
+        }
 
-    public override VFXPropertyType GetPropertyType()
-    {
-        return vfxString.propertyType;
-    }
-    public int Value => vfxString.exposedProperty;
-    
-    public void SaveStartValue(string startValue)
-    {
-        start = startValue;
-    }
+        [SerializeField] private VFXString vfxString;
+        [SerializeField] private ExposedProperty start;
+        [SerializeField] private ExposedProperty end;
 
-    public override ExposedProperty GetExposedPropertyID()
-    {
-        return vfxString.exposedProperty;
-    }
+        public int Value => vfxString.exposedProperty;
 
-    public override void Reset()
-    {
-        vfxString.exposedProperty = start;
-    }
-    public void ConvertToEnd()
-    {
-        vfxString.exposedProperty = end;
+        public void SaveStartValue(string startValue) => start = startValue;
+
+        public override VFXPropertyType GetPropertyType() => vfxString.propertyType;
+
+        public override ExposedProperty GetExposedPropertyID() => vfxString.exposedProperty;
+
+        public override void Reset() => vfxString.exposedProperty = start;
+
+        public void ConvertToEnd() => vfxString.exposedProperty = end;
     }
 }

@@ -1,107 +1,110 @@
-﻿using System.Collections;
-using UnityEngine;
+﻿using UnityEngine;
 
-public class VFXColliderProxy : MonoBehaviour
+namespace Salmeun.VFX
 {
-    [SerializeField] private VFXColliderEvent _colliderEvent;
-    [SerializeField] private VFXTraits _traits;
-    [SerializeField] private string interactionTag;
-    [SerializeField] private BoxCollider interactCollider;
-    [SerializeField] private Vector3 sizeOffset;
-    [SerializeField] private TriggerReceiveType triggerReceiveType;
-    private VFXInteractor _interactor;
-    
-    private void FixedUpdate()
+    public sealed class VFXColliderProxy : MonoBehaviour
     {
-        if (!interactCollider || triggerReceiveType is TriggerReceiveType.Ignore) return;
-        interactCollider.size = transform.localScale + sizeOffset;
-    }
+        private const float StayThrottleInterval = 0.1f;
 
-    #region RayCast Trigger Enter Stay Exit
-    public void RayEnter(VFXRayCast rayCast)
-    {
-        if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.NormalTrigger) return;
-        if (!rayCast.CompareTag(interactionTag)) return;
-        _colliderEvent.RecognizeHitEnter();
+        [SerializeField] private VFXColliderEvent _colliderEvent;
+        [SerializeField] private VFXTraits _traits;
+        [SerializeField] private string interactionTag;
+        [SerializeField] private BoxCollider interactCollider;
+        [SerializeField] private Vector3 sizeOffset;
+        [SerializeField] private TriggerReceiveType triggerReceiveType;
 
-            
-        if (_interactor is not null) return;
-        if (!rayCast.TryGetComponent(out VFXInteractor interactor)) return;
-            
-        _colliderEvent.triggerEnterEvent?.Invoke(_interactor);
-        _traits.ResetValue(false);
-        _interactor = interactor;
-    }
+        private VFXInteractor _interactor;
+        private float _lastStayTime;
 
-    public void RayStay(VFXRayCast rayCast)
-    {
-        if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.NormalTrigger) return;
-        if (!rayCast.CompareTag(interactionTag)) return;
-        _colliderEvent.RecognizeHitStay();
-        
-        if (!_interactor) return;
-        _interactor.ApplyValueTo(_traits);
-        _colliderEvent.triggerStayEvent?.Invoke(_interactor);
-    }
-
-    public void RayExit(VFXRayCast rayCast)
-    {
-        if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.NormalTrigger) return;
-        if (!rayCast.CompareTag(interactionTag)) return;
-        _colliderEvent.triggerExitEvent?.Invoke(_interactor);
-        _colliderEvent.RecognizeHitExit();
-
-        if (!_interactor) return;
-
-        _traits.ResetValue(true);
-        _interactor = null;
-    }
-    #endregion
-    
-    private void OnTriggerEnter(Collider other)
-    {
-        if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.Raycast) return;
-        if (!other.CompareTag(interactionTag)) return;
-        _colliderEvent.RecognizeHitEnter();
-
-        if (_interactor)
+        private void FixedUpdate()
         {
-            _colliderEvent.triggerEnterEvent?.Invoke(_interactor);
-            return;
+            if (!interactCollider || triggerReceiveType is TriggerReceiveType.Ignore) return;
+            interactCollider.size = transform.localScale + sizeOffset;
         }
 
-        bool exist = other.TryGetComponent(out VFXInteractor interactor);
-        _traits.ResetValue(!exist);
-            
-        if (!exist) return;
-        _interactor = interactor;
-    }
-    private IEnumerator OnTriggerStay(Collider other)
-    {
-        if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.Raycast) yield break;
-        if (!other.CompareTag(interactionTag)) yield break;
-        
-        _colliderEvent.RecognizeHitStay();
+        public void RayEnter(VFXRayCast rayCast)
+        {
+            if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.NormalTrigger) return;
+            if (!rayCast.CompareTag(interactionTag)) return;
+            _colliderEvent.RecognizeHitEnter();
 
-        if (!_interactor) yield break;
-        _interactor.ApplyValueTo(_traits);
-        _colliderEvent.triggerStayEvent?.Invoke(_interactor);
-            
-        yield return CoroutineYield.waitForAPointSeconds;
+            if (_interactor is not null) return;
+            if (!rayCast.TryGetComponent(out VFXInteractor interactor)) return;
 
-        // yield 0.1s
-    }
-    
-    private void OnTriggerExit(Collider other)
-    {
-        if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.Raycast) return;
-        if (!other.CompareTag(interactionTag)) return;
-        _colliderEvent.triggerExitEvent?.Invoke(_interactor);
-        _colliderEvent.RecognizeHitExit();
+            _interactor = interactor;
+            _colliderEvent.triggerEnterEvent?.Invoke(_interactor);
+            _traits.ResetValue(false);
+        }
 
-        if (!_interactor) return;
+        public void RayStay(VFXRayCast rayCast)
+        {
+            if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.NormalTrigger) return;
+            if (!rayCast.CompareTag(interactionTag)) return;
+            _colliderEvent.RecognizeHitStay();
 
-        _traits.ResetValue(true);
-        _interactor = null;
+            if (!_interactor) return;
+            _interactor.ApplyValueTo(_traits);
+            _colliderEvent.triggerStayEvent?.Invoke(_interactor);
+        }
+
+        public void RayExit(VFXRayCast rayCast)
+        {
+            if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.NormalTrigger) return;
+            if (!rayCast.CompareTag(interactionTag)) return;
+            _colliderEvent.triggerExitEvent?.Invoke(_interactor);
+            _colliderEvent.RecognizeHitExit();
+
+            if (!_interactor) return;
+
+            _traits.ResetValue(true);
+            _interactor = null;
+        }
+
+        private void OnTriggerEnter(Collider other)
+        {
+            if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.Raycast) return;
+            if (!other.CompareTag(interactionTag)) return;
+            _colliderEvent.RecognizeHitEnter();
+
+            if (_interactor)
+            {
+                _colliderEvent.triggerEnterEvent?.Invoke(_interactor);
+                return;
+            }
+
+            var exist = other.TryGetComponent(out VFXInteractor interactor);
+            _traits.ResetValue(!exist);
+
+            if (!exist) return;
+            _interactor = interactor;
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.Raycast) return;
+            if (!other.CompareTag(interactionTag)) return;
+
+            if (Time.time < _lastStayTime + StayThrottleInterval) return;
+            _lastStayTime = Time.time;
+
+            _colliderEvent.RecognizeHitStay();
+
+            if (!_interactor) return;
+            _interactor.ApplyValueTo(_traits);
+            _colliderEvent.triggerStayEvent?.Invoke(_interactor);
+        }
+
+        private void OnTriggerExit(Collider other)
+        {
+            if (_colliderEvent.sleepOn || triggerReceiveType is TriggerReceiveType.Ignore or TriggerReceiveType.Raycast) return;
+            if (!other.CompareTag(interactionTag)) return;
+            _colliderEvent.triggerExitEvent?.Invoke(_interactor);
+            _colliderEvent.RecognizeHitExit();
+
+            if (!_interactor) return;
+
+            _traits.ResetValue(true);
+            _interactor = null;
+        }
     }
 }

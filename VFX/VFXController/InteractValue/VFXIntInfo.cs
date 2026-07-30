@@ -1,69 +1,39 @@
 ﻿using UnityEngine;
 using UnityEngine.VFX.Utility;
 
-[System.Serializable]
-public sealed class VFXIntInfo : VFXValueInfo
+namespace Salmeun.VFX
 {
-    public VFXIntInfo(ExposedProperty property, int value)
+    [System.Serializable]
+    public sealed class VFXIntInfo : VFXValueInfo
     {
-        vfxInt = new VFXInt(property, value);
-    }
-    
-    [SerializeField] private VFXInt vfxInt;
-    
-    [SerializeField] private int start;
-    [SerializeField] private int min;
-    [SerializeField] private int max;
+        public VFXIntInfo(ExposedProperty property, int value)
+        {
+            vfxInt = new VFXInt(property, value);
+        }
 
-    public override VFXPropertyType GetPropertyType()
-    {
-        return vfxInt.propertyType;
-    }
-    public int Value => vfxInt.value;
-    public int MaxValue => max;
-    public override ExposedProperty GetExposedPropertyID()
-    {
-        return vfxInt.exposedProperty;
-    }
+        [SerializeField] private VFXInt vfxInt;
+        [SerializeField] private int start;
+        [SerializeField] private int min;
+        [SerializeField] private int max;
 
-    public override void Reset()
-    {
-        vfxInt.value = start;
-    }
+        public int Value => vfxInt.value;
+        public int MaxValue => max;
 
-    public void SaveStartValue(int startValue)
-    {
-        start = startValue;
-    }
+        public override VFXPropertyType GetPropertyType() => vfxInt.propertyType;
 
-    // AFTER ADD VALUE
-    private bool IsMinValue()
-    {
-        bool result = vfxInt.value <= min;
-        
-        if (result)
-            vfxInt.value = min;
+        public override ExposedProperty GetExposedPropertyID() => vfxInt.exposedProperty;
 
-        return result;
-    }
+        public override void Reset() => vfxInt.value = start;
 
-    // AFTER ADD VALUE
-    private  bool IsMaxValue()
-    {
-        bool result = vfxInt.value >= max;
-        
-        if (result)
-            vfxInt.value = max;
+        public void SaveStartValue(int startValue) => start = startValue;
 
-        return result;
-    }
-    public void AddValue(int value)
-    {
-        vfxInt.value += value;
-        
-        if (IsMaxValue())
-            vfxInt.value = max;
-        if (IsMinValue())
-            vfxInt.value = min;
+        public void AddValue(int value)
+        {
+            vfxInt.value += value;
+            if (vfxInt.value >= max)
+                vfxInt.value = max;
+            if (vfxInt.value <= min)
+                vfxInt.value = min;
+        }
     }
 }

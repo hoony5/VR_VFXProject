@@ -2,15 +2,19 @@
 using UnityEngine;
 using UnityEngine.VFX.Utility;
 
-[Serializable]
-public sealed class VFXVector2 : VFXValue
+namespace Salmeun.VFX
 {
-    public VFXVector2(ExposedProperty property, Vector2 value)
+    [Serializable]
+    public sealed class VFXVector2 : VFXValue
     {
-        displayName = property.ToString();
-        propertyType = VFXPropertyType.Vector2;
-        exposedProperty = property;
-        this.value = value;
+        public VFXVector2(ExposedProperty property, Vector2 value)
+        {
+            displayName = property.ToString();
+            propertyType = VFXPropertyType.Vector2;
+            exposedProperty = property;
+            this.value = value;
+        }
+
+        public Vector2 value;
     }
-    public Vector2 value;
 }

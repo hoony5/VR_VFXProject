@@ -1,205 +1,162 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using UnityEngine;
 
-[System.Serializable]
-public class CustomCoroutine
+namespace Salmeun.Coroutine
 {
-    public CustomCoroutine()
+    public sealed class CustomCoroutine
     {
-        _behaviours = new List<CustomCoroutineInternal>(_capacity);
-    }
+        private const int DefaultCapacity = 16;
 
-    public int index;
-    private readonly int _capacity = 16;
-    private List<CustomCoroutineInternal> _behaviours;
-    public bool keepWatiting;
-    private bool _isReturnNull;
+        private readonly List<CustomCoroutineInternal> _behaviours;
 
-    public IEnumerator StartCoroutine(IEnumerator rotine, CustomCoroutineToken token)
-    {
-        CustomCoroutineInternal item = new CustomCoroutineInternal(rotine, token);
-        token.behaviourIndex = _behaviours.IndexOf(item);
-        _behaviours.Add(item);
-        return rotine;
-    }
+        // true면 yield return null마다 1프레임 대기 (Unity 기본 동작)
+        public bool KeepWaiting { get; set; }
 
-    public void DebugBehavioursToken()
-    {
-        if (_behaviours.Count == 0) return;
+        public int Count => _behaviours.Count;
 
-        foreach (CustomCoroutineInternal behaviour in _behaviours)
+        public CustomCoroutine()
         {
-            Debug.Log($"==========\nBehaviourIndex ? {behaviour.token.behaviourIndex}\n | Pause ? {behaviour.token.pause}\n | Stop ? {behaviour.token.stop}\n | AwaitTask ? {behaviour.token.awaitTask}\n | KeepGoing ? {behaviour.token.keepGoing}\n==========");
+            _behaviours = new List<CustomCoroutineInternal>(DefaultCapacity);
         }
-    }
-    public void SetToken(int index, CustomCoroutineToken token) => _behaviours[index].SetToken(token); 
 
-    public void StopCoroutine(CustomCoroutineToken token)
-    {
-        if (_behaviours.Count == 0) return;
-        if (token.behaviourIndex >= _behaviours.Count) return;
-        
-        _behaviours.RemoveAt(token.behaviourIndex);
-    }
-
-    public void StopAllCoroutine()
-    {
-        _behaviours.Clear();
-    }
-    
-    public void Update(int index)
-    {
-        if (_behaviours.Count <= index || ReferenceEquals(_behaviours, null)) return;
-            
-        Process(_behaviours[index]);
-    }
-    public void Update()
-    {
-        if (_behaviours.Count == 0 || ReferenceEquals(_behaviours, null)) return;
-            
-        for (var i = 0; i < _behaviours?.Count; i++)
+        public CustomCoroutineToken StartCoroutine(IEnumerator routine)
         {
-            CustomCoroutineInternal behaviour = _behaviours[i];
-            Process(behaviour);    
+            var token = new CustomCoroutineToken();
+            StartCoroutine(routine, token);
+            return token;
         }
-    }
-    private bool Process(in CustomCoroutineInternal behaviour)
-    {
-        do
+
+        public void StartCoroutine(IEnumerator routine, CustomCoroutineToken token)
         {
-            if (ReferenceEquals(behaviour.Routine, null))
-                break;
+            token.BehaviourIndex = _behaviours.Count;
+            _behaviours.Add(new CustomCoroutineInternal(routine, token));
+        }
 
-            if (behaviour.token.stop) break;
-            
-            if (behaviour.token.pause) return false;
+        public void SetToken(int index, CustomCoroutineToken token)
+        {
+            if (index < 0 || index >= _behaviours.Count) return;
+            _behaviours[index].SetToken(token);
+            token.BehaviourIndex = index;
+        }
 
-            object current = behaviour.Routine.Current;
-                
-            switch (current)
+        public void StopCoroutine(CustomCoroutineToken token)
+        {
+            if (_behaviours.Count == 0) return;
+            if (token.BehaviourIndex < 0 || token.BehaviourIndex >= _behaviours.Count) return;
+
+            _behaviours.RemoveAt(token.BehaviourIndex);
+            ReindexFrom(token.BehaviourIndex);
+            token.BehaviourIndex = -1;
+        }
+
+        public void StopAllCoroutines()
+        {
+            for (var i = 0; i < _behaviours.Count; i++)
+                _behaviours[i].Token.BehaviourIndex = -1;
+
+            _behaviours.Clear();
+        }
+
+        public void Update()
+        {
+            for (var i = _behaviours.Count - 1; i >= 0; i--)
             {
-                case WaitWhile{keepWaiting: true}:
-                    return false;
-                case WaitWhile{keepWaiting: false}:
-                    continue;
-                case WaitUntil{keepWaiting: true}:
-                    return false;
-                case WaitUntil{keepWaiting: false}:
-                    continue;
-                case CustomYieldInstruction { keepWaiting: true }:
-                    return false;
-                case CustomYieldInstruction { keepWaiting: false }:
-                    continue;
-                case WaitForEndOfFrame :
-                case WaitForFixedUpdate :
-                case null:
-                    if(keepWatiting)
-                        return false;
-                    
-                    _isReturnNull = !_isReturnNull;
-                    if (_isReturnNull) return false;
-                    continue;
+                if (!Process(_behaviours[i])) continue;
+
+                _behaviours[i].Token.BehaviourIndex = -1;
+                _behaviours.RemoveAt(i);
             }
+        }
 
-            if (current is Task task)
+        public void Update(int index)
+        {
+            if (index < 0 || index >= _behaviours.Count) return;
+            Process(_behaviours[index]);
+        }
+
+        [Conditional("UNITY_EDITOR")]
+        public void DebugBehavioursToken()
+        {
+            foreach (var behaviour in _behaviours)
             {
-                if(behaviour.token.awaitTask)
+                var t = behaviour.Token;
+                Debug.Log(
+                    $"==========\n" +
+                    $"BehaviourIndex ? {t.BehaviourIndex}\n" +
+                    $" | Pause ? {t.Pause}\n" +
+                    $" | Stop ? {t.Stop}\n" +
+                    $" | AwaitTask ? {t.AwaitTask}\n" +
+                    $" | KeepGoing ? {t.KeepGoing}\n" +
+                    $"==========");
+            }
+        }
+
+        private void ReindexFrom(int startIndex)
+        {
+            for (var i = startIndex; i < _behaviours.Count; i++)
+                _behaviours[i].Token.BehaviourIndex = i;
+        }
+
+        // true = 코루틴 완료 (제거 대상), false = 대기 중
+        private bool Process(CustomCoroutineInternal behaviour)
+        {
+            return ProcessRoutine(behaviour.Routine, behaviour.Token, behaviour);
+        }
+
+        private bool ProcessRoutine(IEnumerator routine, CustomCoroutineToken token, CustomCoroutineInternal owner)
+        {
+            if (routine == null) return true;
+
+            do
+            {
+                if (token.Stop) break;
+                if (token.Pause) return false;
+
+                object current = routine.Current;
+
+                switch (current)
                 {
-                    if (task.IsCanceled || task.IsCompleted || task.IsCompletedSuccessfully || task.IsFaulted)
+                    // WaitWhile, WaitUntil, WaitSeconds, WaitEvent 등 모든 CustomYieldInstruction
+                    case CustomYieldInstruction { keepWaiting: true }:
+                        return false;
+
+                    case CustomYieldInstruction { keepWaiting: false }:
+                        continue;
+
+                    case WaitForEndOfFrame:
+                    case WaitForFixedUpdate:
+                    case null:
+                        if (KeepWaiting) return false;
+                        owner.IsReturnNull = !owner.IsReturnNull;
+                        if (owner.IsReturnNull) return false;
+                        continue;
+                }
+
+                if (current is Task task)
+                {
+                    if (!token.AwaitTask || task.IsCompleted || task.IsCanceled || task.IsFaulted)
                         continue;
 
                     return false;
                 }
-                    
-                continue;
-            }
-                
-            if (current is not IEnumerator other) continue;
 
-            if (behaviour.token.keepGoing)
-            {
-                if (!Process(other, behaviour.token)) continue;
+                if (current is not IEnumerator nested) continue;
 
-                return true;    
-            }
-            if (Process(other, behaviour.token)) continue;
+                bool nestedDone = ProcessRoutine(nested, token, owner);
 
-            return true;
-
-        } while (behaviour.Routine.MoveNext());
-
-        /*
-        if (behaviour.Routine != null && !behaviour.Routine.MoveNext())
-        {
-            StopCoroutine(behaviour.token);
-        }*/
-
-        return true;
-    }
-
-    private bool Process(in IEnumerator routine, in CustomCoroutineToken token)
-    {
-        do
-        {
-            if (ReferenceEquals(routine, null))
-                break;
-
-            if (token.stop) break;
-
-            if (token.pause) return false;
-
-            object current = routine.Current;
-
-            switch (current)
-            {
-                case WaitWhile{keepWaiting: true}:
-                    return false;
-                case WaitWhile{keepWaiting: false}:
+                // KeepGoing: 중첩 완료 여부와 무관하게 외부 루프 계속
+                // !KeepGoing: 중첩 실행 중에는 외부 대기
+                if (token.KeepGoing ? !nestedDone : nestedDone)
                     continue;
-                case WaitUntil{keepWaiting: true}:
-                    return false;
-                case WaitUntil{keepWaiting: false}:
-                    continue;
-                case CustomYieldInstruction { keepWaiting: true }:
-                    return false;
-                case CustomYieldInstruction { keepWaiting: false }:
-                    continue;
-                case WaitForEndOfFrame :
-                case WaitForFixedUpdate :
-                case null:
-                    _isReturnNull = !_isReturnNull;
-                    if (_isReturnNull) return false;
-                    continue;
-            }
-
-            if (current is Task task)
-            {
-                if (task.IsCanceled || task.IsCompleted || task.IsCompletedSuccessfully || task.IsFaulted)
-                    continue;
-
-                return false;
-            }
-
-            if (current is not IEnumerator other) continue;
-
-            if (token.keepGoing)
-            {
-                if (!Process(other, token)) continue;
 
                 return true;
-            }
 
-            if (Process(other, token)) continue;
+            } while (routine.MoveNext());
 
             return true;
-
-        } while (routine.MoveNext());
-
-        /*
-        if (routine != null && !routine.MoveNext())
-            StopCoroutine(token);*/
-        return true;
+        }
     }
 }

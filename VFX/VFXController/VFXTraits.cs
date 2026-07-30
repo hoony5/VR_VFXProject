@@ -5,80 +5,37 @@ using UnityEngine.VFX;
 using NaughtyAttributes;
 #endif
 
-public abstract class VFXTraits : MonoBehaviour
+namespace Salmeun.VFX
 {
-    public bool isMainVFX;
-    public VisualEffect localVFX;
-    public VFXValueContainer valueInfo;
-    public VFXController controller;
-    [SerializeField] protected VFXInteractValueContainer interactValueContainer;
-
-    protected bool IsReset;
-
-    private void Start()
+    public abstract class VFXTraits : MonoBehaviour
     {
-       controller.StartPlay(this);
-    }
+        public bool isMainVFX;
+        public VisualEffect localVFX;
+        public VFXValueContainer valueInfo;
+        public VFXController controller;
+        [SerializeField] protected VFXInteractValueContainer interactValueContainer;
+
+        protected bool IsReset;
+
+        private void Start() => controller.StartPlay(this);
+
 #if UNITY_EDITOR
-   [Button("Caching Property's Values : OnStart")]
+        [Button("Caching Property's Values : OnStart")]
 #endif
-   private void CachePropertyValues()
-   {
-      controller.MigrateVFXPropertiesDatas(valueInfo);
-   }
+        private void CachePropertyValues() => controller.MigrateVFXPropertiesDatas(valueInfo);
+
 #if UNITY_EDITOR
-   [Button("Start")]
+        [Button("Start")]
 #endif
-   public void StartPlay()
-   {
-      controller.StartPlay(this);
-   }
+        public void StartPlay() => controller.StartPlay(this);
+
 #if UNITY_EDITOR
-   [Button("Stop")]
+        [Button("Stop")]
 #endif
-   public void StopPlay()
-   {
-      controller.StopPlay(this);
-   }
-    public virtual void ResetValue(bool setActive) => IsReset = setActive;
+        public void StopPlay() => controller.StopPlay(this);
 
-    public virtual bool IsReceivedBool(bool value)
-    {
-        return !IsReset;
-    }
+        public virtual void ResetValue(bool setActive) => IsReset = setActive;
 
-    public virtual bool IsReceivedInt(int value)
-    {
-       return !IsReset;
-    }
-
-    public virtual bool IsReceivedFloat(float value)
-    {
-       return !IsReset;
-    }
-
-    public virtual bool IsReceivedVector2(Vector2 value)
-    {
-       return !IsReset;
-    }
-
-    public virtual bool IsReceivedVector3(Vector3 value)
-    {
-       return !IsReset;
-    }
-
-    public virtual bool IsReceivedCurve(AnimationCurve value)
-    {
-       return !IsReset;
-    }
-
-    public virtual bool IsReceivedGradient(Gradient value)
-    {
-       return !IsReset;
-    }
-
-    public virtual bool IsReceivedEvent(string value)
-    {
-       return !IsReset;
+        public virtual bool IsReceivedFloat(float value) => !IsReset;
     }
 }

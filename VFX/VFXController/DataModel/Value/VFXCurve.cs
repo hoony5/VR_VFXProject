@@ -1,15 +1,19 @@
 ﻿using UnityEngine;
 using UnityEngine.VFX.Utility;
 
-[System.Serializable]
-public sealed class VFXCurve : VFXValue
+namespace Salmeun.VFX
 {
-    public VFXCurve(ExposedProperty property, AnimationCurve value)
+    [System.Serializable]
+    public sealed class VFXCurve : VFXValue
     {
-        displayName = property.ToString();
-        propertyType = VFXPropertyType.Curve;
-        exposedProperty = property;
-        this.value = value;
+        public VFXCurve(ExposedProperty property, AnimationCurve value)
+        {
+            displayName = property.ToString();
+            propertyType = VFXPropertyType.Curve;
+            exposedProperty = property;
+            this.value = value;
+        }
+
+        public AnimationCurve value;
     }
-    public AnimationCurve value;
 }

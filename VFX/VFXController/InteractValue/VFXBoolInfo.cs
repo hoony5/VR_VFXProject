@@ -1,46 +1,32 @@
 ﻿using UnityEngine;
 using UnityEngine.VFX.Utility;
 
-[System.Serializable]
-public sealed class VFXBoolInfo : VFXValueInfo
+namespace Salmeun.VFX
 {
-    public VFXBoolInfo(ExposedProperty property, bool value)
+    [System.Serializable]
+    public sealed class VFXBoolInfo : VFXValueInfo
     {
-        vfxBool = new VFXBool(property, value);
-    }
-    [SerializeField] private VFXBool vfxBool;
-    
-    [SerializeField] private bool start;
-    [SerializeField] private bool end;
-    
-    public bool Value => vfxBool.value;
-    public void SaveStartValue(bool startValue)
-    {
-        start = startValue;
-    }
+        public VFXBoolInfo(ExposedProperty property, bool value)
+        {
+            vfxBool = new VFXBool(property, value);
+        }
 
-    public override VFXPropertyType GetPropertyType()
-    {
-        return vfxBool.propertyType;
-    }
+        [SerializeField] private VFXBool vfxBool;
+        [SerializeField] private bool start;
+        [SerializeField] private bool end;
 
-    public override ExposedProperty GetExposedPropertyID()
-    {
-        return vfxBool.exposedProperty;
-    }
+        public bool Value => vfxBool.value;
 
-    public override void Reset()
-    {
-        vfxBool.value = start;
-    }
+        public void SaveStartValue(bool startValue) => start = startValue;
 
-    public void ConvertToEnd()
-    {
-        vfxBool.value = end;
-    }
+        public override VFXPropertyType GetPropertyType() => vfxBool.propertyType;
 
-    public void SetValue(bool value)
-    {
-        vfxBool.value = value;
+        public override ExposedProperty GetExposedPropertyID() => vfxBool.exposedProperty;
+
+        public override void Reset() => vfxBool.value = start;
+
+        public void ConvertToEnd() => vfxBool.value = end;
+
+        public void SetValue(bool value) => vfxBool.value = value;
     }
 }

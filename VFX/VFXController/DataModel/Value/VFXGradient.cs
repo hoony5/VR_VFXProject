@@ -1,15 +1,19 @@
 ﻿using UnityEngine;
 using UnityEngine.VFX.Utility;
 
-[System.Serializable]
-public sealed class VFXGradient : VFXValue
+namespace Salmeun.VFX
 {
-    public VFXGradient(ExposedProperty property, Gradient value)
+    [System.Serializable]
+    public sealed class VFXGradient : VFXValue
     {
-        displayName = property.ToString();
-        propertyType = VFXPropertyType.Gradient;
-        exposedProperty = property;
-        this.value = value;
+        public VFXGradient(ExposedProperty property, Gradient value)
+        {
+            displayName = property.ToString();
+            propertyType = VFXPropertyType.Gradient;
+            exposedProperty = property;
+            this.value = value;
+        }
+
+        public Gradient value;
     }
-    public Gradient value;   
 }

@@ -1,6 +1,9 @@
-﻿public enum VFXStepType
+﻿namespace Salmeun.VFX
 {
-    Manually,
-    Current,
-    Next
+    public enum VFXStepType
+    {
+        Manually,
+        Current,
+        Next
+    }
 }

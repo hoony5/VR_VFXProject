@@ -2,31 +2,37 @@
 using System.Collections.Generic;
 using System.Linq;
 
-[System.Serializable]
-public class VFXTimeTable
+namespace Salmeun.VFX
 {
-    public VFXTimeTableItem[] todoArray = Array.Empty<VFXTimeTableItem>();
-    [NonSerialized] public VFXTimeTableItem Empty;
-    private Dictionary<int, VFXTimeTableItem> @eventPlanner = new Dictionary<int, VFXTimeTableItem>(24);
-
-    public void Init()
+    [Serializable]
+    public sealed class VFXTimeTable
     {
-        Empty = new VFXTimeTableItem{igoreOn = true};
-        @eventPlanner.Clear();
-        @eventPlanner = todoArray.ToDictionary(key => key.thresholdsSeconds, value => value);
-    }
+        public VFXTimeTableItem[] todoArray = Array.Empty<VFXTimeTableItem>();
+        [NonSerialized] public VFXTimeTableItem Empty;
 
-    public bool TryGetValue(int thresholdSeconds, out VFXTimeTableItem @event)
-    {
-        bool exist = @eventPlanner.TryGetValue(thresholdSeconds, out VFXTimeTableItem value);
+        private Dictionary<int, VFXTimeTableItem> _eventPlanner = new();
 
-        if (!exist || value.igoreOn)
+        public void Init()
         {
-            @event = Empty;
-            return false;
+            Empty = new VFXTimeTableItem { ignoreOn = true };
+            _eventPlanner.Clear();
+            _eventPlanner = todoArray.ToDictionary(
+                key => key.thresholdSeconds,
+                value => value);
         }
 
-        @event = value;
-        return true;
+        public bool TryGetValue(int thresholdSeconds, out VFXTimeTableItem @event)
+        {
+            var exist = _eventPlanner.TryGetValue(thresholdSeconds, out var value);
+
+            if (!exist || value.ignoreOn)
+            {
+                @event = Empty;
+                return false;
+            }
+
+            @event = value;
+            return true;
+        }
     }
 }

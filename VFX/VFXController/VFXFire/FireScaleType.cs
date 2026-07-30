@@ -1,7 +1,10 @@
-﻿public enum FireScaleType
+﻿namespace Salmeun.VFX.Fire
 {
-    None,
-    Small,
-    Midium,
-    Large
+    public enum FireScaleType
+    {
+        None,
+        Small,
+        Medium,
+        Large
+    }
 }

@@ -1,12 +1,15 @@
-﻿public enum VFXPropertyType
+﻿namespace Salmeun.VFX
 {
-    None,
-    String,
-    Float,
-    Int,
-    Bool,
-    Vector2,
-    Vector3,
-    Curve,
-    Gradient,
+    public enum VFXPropertyType
+    {
+        None,
+        String,
+        Float,
+        Int,
+        Bool,
+        Vector2,
+        Vector3,
+        Curve,
+        Gradient,
+    }
 }

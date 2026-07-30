@@ -1,10 +1,13 @@
-﻿public enum Axis
+﻿namespace Salmeun.VFX
 {
-    X,
-    Y,
-    Z,
-    XY,
-    XZ,
-    YZ,
-    XYZ
+    public enum Axis
+    {
+        X,
+        Y,
+        Z,
+        XY,
+        XZ,
+        YZ,
+        XYZ
+    }
 }

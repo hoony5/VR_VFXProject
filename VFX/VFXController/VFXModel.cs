@@ -2,32 +2,33 @@
 using System.Diagnostics;
 using UnityEngine;
 
-public class VFXModel : MonoBehaviour
+namespace Salmeun.VFX
 {
-    public bool isPlaying;
-    
-    public bool isHitEnter;
-    public bool isHitStay;
-    public bool isHitExit;
-
-    private long currentTime;
-    private long startTime;
-    private long endTime;
-
-    public TimeSpan GetCurrentTime()
+    public sealed class VFXModel : MonoBehaviour
     {
-        currentTime = Stopwatch.GetTimestamp();
-        return new TimeSpan(currentTime);
-    }
+        public bool isPlaying;
 
-    public void StopTimer()
-    {
-        endTime = Stopwatch.GetTimestamp();
-    }
+        public bool isHitEnter;
+        public bool isHitStay;
+        public bool isHitExit;
 
-    public void StartTimer()
-    {
-        if (!isPlaying) return;
-        startTime = Stopwatch.GetTimestamp();
+        private long _startTimestamp;
+
+        public void StartTimer()
+        {
+            _startTimestamp = Stopwatch.GetTimestamp();
+        }
+
+        public void StopTimer()
+        {
+            _startTimestamp = 0;
+        }
+
+        public TimeSpan GetCurrentTime()
+        {
+            if (_startTimestamp == 0) return TimeSpan.Zero;
+            var elapsed = Stopwatch.GetTimestamp() - _startTimestamp;
+            return TimeSpan.FromSeconds((double)elapsed / Stopwatch.Frequency);
+        }
     }
 }

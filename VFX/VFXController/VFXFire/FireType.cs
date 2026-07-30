@@ -1,7 +1,10 @@
-﻿public enum FireType
+﻿namespace Salmeun.VFX.Fire
 {
-    A,
-    B,
-    C,
-    K
+    public enum FireType
+    {
+        A,
+        B,
+        C,
+        K
+    }
 }

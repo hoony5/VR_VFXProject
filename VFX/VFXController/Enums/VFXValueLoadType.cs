@@ -1,5 +1,8 @@
-﻿public enum VFXValueLoadType
+﻿namespace Salmeun.VFX
 {
-    Raw,
-    Normalize
+    public enum VFXValueLoadType
+    {
+        Raw,
+        Normalize
+    }
 }

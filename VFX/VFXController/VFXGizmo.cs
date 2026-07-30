@@ -1,33 +1,28 @@
 using UnityEngine;
 
-public class VFXGizmo : MonoBehaviour
+namespace Salmeun.VFX
 {
-#if UNITY_EDITOR
-    public bool turnOn;
-    //cache
-    private Transform _transformCache;
-    // size
-    [Space(5)] public bool useScalar;
-    [Range(1, 100)] public float scalar;
-    // design
-    [Space(15)] public Color gizmoColor;
-    [Space(5),Range(0, 1)] public float sidesAlpha;
-    private void OnDrawGizmos()
+    public sealed class VFXGizmo : MonoBehaviour
     {
-        if (!turnOn) return;
-        
-        _transformCache = transform;
-        
-        if(useScalar)
-            _transformCache.localScale = Vector3.one * scalar;
+#if UNITY_EDITOR
+        public bool turnOn;
+        [Space(5)] public bool useScalar;
+        [Range(1, 100)] public float scalar;
+        [Space(15)] public Color gizmoColor;
+        [Space(5), Range(0, 1)] public float sidesAlpha;
 
-        Vector3 position = _transformCache.position;
-        Vector3 localScale = _transformCache.localScale;
-        
-        Gizmos.color = new Color(gizmoColor.r,gizmoColor.g,gizmoColor.b,sidesAlpha);
-        Gizmos.DrawCube(position, localScale);
-        Gizmos.color = gizmoColor;
-        Gizmos.DrawWireCube(position, localScale);
-    }
+        private void OnDrawGizmos()
+        {
+            if (!turnOn) return;
+
+            var position = transform.position;
+            var size = useScalar ? Vector3.one * scalar : transform.localScale;
+
+            Gizmos.color = new Color(gizmoColor.r, gizmoColor.g, gizmoColor.b, sidesAlpha);
+            Gizmos.DrawCube(position, size);
+            Gizmos.color = gizmoColor;
+            Gizmos.DrawWireCube(position, size);
+        }
 #endif
-}   
+    }
+}

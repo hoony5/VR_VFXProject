@@ -3,121 +3,96 @@ using UnityEngine;
 using UnityEngine.VFX;
 using UnityEngine.VFX.Utility;
 
-public class VFXControllerInitializer
+namespace Salmeun.VFX
 {
-    private List<VFXValueInfo> tempValueContainer = new List<VFXValueInfo>(128);
-    #region Init Property & Values
-    
-    public void MigrateVFXPropertiesData(VisualEffect vfx, List<VFXExposedProperty> vfxExposedPropertyList, VFXValueContainer valueInfo)
+    public sealed class VFXControllerInitializer
     {
-        if (vfxExposedPropertyList.Count != 0) return;
-        
-        vfxExposedPropertyList.Clear();
-        tempValueContainer.Clear();
-        vfx.visualEffectAsset.GetExposedProperties(vfxExposedPropertyList);
-        
-        if (vfxExposedPropertyList.Count == 0)
-        {
-            Debug.LogError($"There are no VFX Properties");
-            return;
-        }
-        
-        for (int i = 0; i < vfxExposedPropertyList.Count; i++)
-        {
-            VFXExposedProperty current = vfxExposedPropertyList[i];
-            
-            if(current.type != typeof(int) && current.type != typeof(float) && current.type != typeof(string)  && current.type != typeof(bool)
-               && current.type != typeof(Vector2) && current.type != typeof(Vector3) && current.type != typeof(AnimationCurve)
-               && current.type != typeof(Gradient)) continue;
-            
-            ExposedProperty exposedProperty = current.name;
-            VFXValueInfo vfxValue = null;
+        private readonly List<VFXValueInfo> _tempValueContainer = new();
 
-            if (current.type == typeof(int))
-                vfxValue = new VFXIntInfo(exposedProperty, 0);
-            if(current.type == typeof(float))
-                vfxValue = new VFXFloatInfo(exposedProperty, 0);
-            if(current.type == typeof(AnimationCurve))
-                vfxValue = new VFXCurveInfo(exposedProperty, null);
-            if(current.type == typeof(Vector2))
-                vfxValue = new VFXVector2Info(exposedProperty, Vector2.zero);
-            if(current.type == typeof(Vector3))
-                vfxValue = new VFXVector3Info(exposedProperty, Vector3.zero);
-            if(current.type == typeof(bool))
-                vfxValue = new VFXBoolInfo(exposedProperty, false);
-            if(current.type == typeof(Gradient))
-                vfxValue = new VFXGradientInfo(exposedProperty, null);
-            
-            if (vfxValue is null) continue;
-            vfxValue.displayName = current.name;
-            tempValueContainer.Add(vfxValue);
+        public void MigrateVFXPropertiesData(VisualEffect vfx, List<VFXExposedProperty> vfxExposedPropertyList,
+            VFXValueContainer valueInfo)
+        {
+            if (vfxExposedPropertyList.Count != 0) return;
+
+            vfxExposedPropertyList.Clear();
+            _tempValueContainer.Clear();
+            vfx.visualEffectAsset.GetExposedProperties(vfxExposedPropertyList);
+
+            if (vfxExposedPropertyList.Count == 0)
+            {
+                Debug.LogError("There are no VFX Properties");
+                return;
+            }
+
+            for (var i = 0; i < vfxExposedPropertyList.Count; i++)
+            {
+                var current = vfxExposedPropertyList[i];
+                var vfxValue = CreateValueInfo(current);
+
+                if (vfxValue is null) continue;
+
+                vfxValue.displayName = current.name;
+                _tempValueContainer.Add(vfxValue);
+            }
+
+            valueInfo.propertyValues = _tempValueContainer.ToArray();
         }
 
-         valueInfo.propertyValues = tempValueContainer.ToArray();
-    }
-    public void SaveStartVFXValues(VisualEffect vfx,VFXValueContainer valueInfo)
-    {
-        foreach (VFXValueInfo info in valueInfo.propertyValues)
+        private static VFXValueInfo CreateValueInfo(VFXExposedProperty property)
         {
-            SetValueByType(vfx, info);
+            ExposedProperty exposedProperty = property.name;
+
+            if (property.type == typeof(int))
+                return new VFXIntInfo(exposedProperty, 0);
+            if (property.type == typeof(float))
+                return new VFXFloatInfo(exposedProperty, 0);
+            if (property.type == typeof(string))
+                return new VFXStringInfo(exposedProperty);
+            if (property.type == typeof(bool))
+                return new VFXBoolInfo(exposedProperty, false);
+            if (property.type == typeof(Vector2))
+                return new VFXVector2Info(exposedProperty, Vector2.zero);
+            if (property.type == typeof(Vector3))
+                return new VFXVector3Info(exposedProperty, Vector3.zero);
+            if (property.type == typeof(AnimationCurve))
+                return new VFXCurveInfo(exposedProperty, null);
+            if (property.type == typeof(Gradient))
+                return new VFXGradientInfo(exposedProperty, null);
+
+            return null;
+        }
+
+        public void SaveStartVFXValues(VisualEffect vfx, VFXValueContainer valueInfo)
+        {
+            foreach (var info in valueInfo.propertyValues)
+                SetValueByType(vfx, info);
+        }
+
+        private static void SetValueByType(VisualEffect vfx, VFXValueInfo value)
+        {
+            switch (value)
+            {
+                case VFXFloatInfo floatInfo:
+                    floatInfo.SaveStartValue(vfx.GetFloat(floatInfo.GetExposedPropertyID()));
+                    break;
+                case VFXIntInfo intInfo:
+                    intInfo.SaveStartValue(vfx.GetInt(intInfo.GetExposedPropertyID()));
+                    break;
+                case VFXVector2Info vector2Info:
+                    vector2Info.SaveStartValue(vfx.GetVector2(vector2Info.GetExposedPropertyID()));
+                    break;
+                case VFXVector3Info vector3Info:
+                    vector3Info.SaveStartValue(vfx.GetVector3(vector3Info.GetExposedPropertyID()));
+                    break;
+                case VFXCurveInfo curveInfo:
+                    curveInfo.SaveStartValue(vfx.GetAnimationCurve(curveInfo.GetExposedPropertyID()));
+                    break;
+                case VFXGradientInfo gradientInfo:
+                    gradientInfo.SaveStartValue(vfx.GetGradient(gradientInfo.GetExposedPropertyID()));
+                    break;
+            }
+
+            value.Reset();
         }
     }
-
-    private void SetValueByType(VisualEffect vfx, VFXValueInfo value)
-    {
-        switch (value.GetPropertyType())
-        {
-            default:
-            case VFXPropertyType.Bool:
-            case VFXPropertyType.None:
-            case VFXPropertyType.String:
-                break;
-            case VFXPropertyType.Float:
-                SaveFloat(vfx, (VFXFloatInfo)value);
-                break;
-            case VFXPropertyType.Int:
-                SaveInt(vfx, (VFXIntInfo)value);
-                break;
-            case VFXPropertyType.Vector2:
-                SaveVector2(vfx, (VFXVector2Info)value);
-                break;
-            case VFXPropertyType.Vector3:
-                SaveVector3(vfx, (VFXVector3Info)value);
-                break;
-            case VFXPropertyType.Curve:
-                SaveCurve(vfx, (VFXCurveInfo)value);
-                break;
-            case VFXPropertyType.Gradient:
-                SaveGradient(vfx, (VFXGradientInfo)value);
-                break;
-        }
-        value.Reset();
-    }
-    private void SaveInt(VisualEffect vfx, VFXIntInfo value)
-    {
-        value.SaveStartValue(vfx.GetInt(value.GetExposedPropertyID()));
-    }
-    private void SaveFloat(VisualEffect vfx,VFXFloatInfo value)
-    {
-        value.SaveStartValue(vfx.GetFloat(value.GetExposedPropertyID()));
-    }
-    
-    private void SaveVector2(VisualEffect vfx, VFXVector2Info value)
-    {
-        value.SaveStartValue(vfx.GetVector2(value.GetExposedPropertyID()));
-    }
-    private void SaveVector3(VisualEffect vfx, VFXVector3Info value)
-    {
-        value.SaveStartValue(vfx.GetVector3(value.GetExposedPropertyID()));
-    }
-    private void SaveCurve(VisualEffect vfx, VFXCurveInfo value)
-    {
-        value.SaveStartValue(vfx.GetAnimationCurve(value.GetExposedPropertyID()));
-    }
-    private void SaveGradient(VisualEffect vfx, VFXGradientInfo value)
-    {
-        value.SaveStartValue(vfx.GetGradient(value.GetExposedPropertyID()));
-    }
-    #endregion
-
 }

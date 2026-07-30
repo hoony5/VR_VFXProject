@@ -1,13 +1,17 @@
-public class VFXNozzleProxy : VFXInteractor
+namespace Salmeun.VFX.Fire
 {
-    public FireType interactibleFireType;
-    public float damage;
-    public override void ApplyValueTo(VFXTraits traits)
+    public sealed class VFXNozzleProxy : VFXInteractor
     {
-        target = traits;
-        if(target is not VFXFireTraits fireTraits || !fireTraits.IsValidate(interactibleFireType)) return;
-        
-        interactOnStart = fireTraits.IsReceivedFloat(damage);
-        fireTraits.onInteract?.Invoke(damage);
+        public FireType interactibleFireType;
+        public float damage;
+
+        public override void ApplyValueTo(VFXTraits traits)
+        {
+            if (traits is not VFXFireTraits fireTraits || !fireTraits.IsValidate(interactibleFireType))
+                return;
+
+            fireTraits.IsReceivedFloat(damage);
+            fireTraits.onInteract?.Invoke(damage);
+        }
     }
 }

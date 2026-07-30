@@ -1,81 +1,83 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
-public enum UpdateTiming
+namespace Salmeun.Coroutine
 {
-    UnityEventCallBack,
-    FixedUpdate,
-    Update,
-    LateUpdate
-}
-public class CustomCoroutineUpdater : MonoBehaviour
-{
-    private const int Capacity = 32;
-    [SerializeField] private List<CustomCoroutine> coroutines;
-    public UpdateTiming updateTiming;
-    public bool debugOn;
-    private void Start()
+    public enum UpdateTiming
     {
-        coroutines = new List<CustomCoroutine>(Capacity);
+        UnityEventCallBack,
+        FixedUpdate,
+        Update,
+        LateUpdate
     }
 
-    private void OnDisable()
+    public sealed class CustomCoroutineUpdater : MonoBehaviour
     {
-        ClearCoroutines();
-    }
+        private const int DefaultCapacity = 32;
 
-    private void UpdateCoroutines()
-    {
-        foreach (CustomCoroutine c in coroutines)
+        private List<CustomCoroutine> _coroutines;
+
+        [SerializeField] private UpdateTiming updateTiming;
+        [SerializeField] private bool debugOn;
+
+        private void Awake()
         {
-            c.Update();
-            
-            if(debugOn)
-                c.DebugBehavioursToken();
+            _coroutines = new List<CustomCoroutine>(DefaultCapacity);
         }
-    }
 
-    public int IndexOf(CustomCoroutine coroutine)
-    {
-        return coroutines.IndexOf(coroutine);
-    }
-    public void Add(CustomCoroutine coroutine)
-    {
-        if (coroutines.Contains(coroutine)) return;
-        
-        coroutines.Add(coroutine);
-    }
+        private void OnDisable()
+        {
+            ClearCoroutines();
+        }
 
-    public void Remove(CustomCoroutine coroutine)
-    {
-        if (!coroutines.Contains(coroutine)) return;
-        
-        coroutines.Remove(coroutine);
-    }
+        public int IndexOf(CustomCoroutine coroutine) => _coroutines.IndexOf(coroutine);
 
-    public void ClearCoroutines()
-    {
-        coroutines.Clear();
-    }
-    
-    
-    private void FixedUpdate()
-    {
-        if (updateTiming is not UpdateTiming.FixedUpdate or UpdateTiming.UnityEventCallBack) return;
-        if (coroutines.Count == 0) return;
-        UpdateCoroutines();
-    }
-    private void Update()
-    {
-        if (updateTiming is not UpdateTiming.Update or UpdateTiming.UnityEventCallBack) return;
-        if (coroutines.Count == 0) return;
-        UpdateCoroutines();
-    }
-    private void LateUpdate()
-    {
-        if (updateTiming is not UpdateTiming.LateUpdate or UpdateTiming.UnityEventCallBack) return;
-        if (coroutines.Count == 0) return;
-        UpdateCoroutines();
+        public void Add(CustomCoroutine coroutine)
+        {
+            if (_coroutines.Contains(coroutine)) return;
+            _coroutines.Add(coroutine);
+        }
+
+        public void Remove(CustomCoroutine coroutine)
+        {
+            _coroutines.Remove(coroutine);
+        }
+
+        public void ClearCoroutines()
+        {
+            _coroutines.Clear();
+        }
+
+        private void TickCoroutines()
+        {
+            foreach (var c in _coroutines)
+            {
+                c.Update();
+
+                if (debugOn)
+                    c.DebugBehavioursToken();
+            }
+        }
+
+        private void FixedUpdate()
+        {
+            if (updateTiming is not (UpdateTiming.FixedUpdate or UpdateTiming.UnityEventCallBack)) return;
+            if (_coroutines.Count == 0) return;
+            TickCoroutines();
+        }
+
+        private void Update()
+        {
+            if (updateTiming is not (UpdateTiming.Update or UpdateTiming.UnityEventCallBack)) return;
+            if (_coroutines.Count == 0) return;
+            TickCoroutines();
+        }
+
+        private void LateUpdate()
+        {
+            if (updateTiming is not (UpdateTiming.LateUpdate or UpdateTiming.UnityEventCallBack)) return;
+            if (_coroutines.Count == 0) return;
+            TickCoroutines();
+        }
     }
 }

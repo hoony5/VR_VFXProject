@@ -3,54 +3,40 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.VFX;
 
-[System.Serializable]
-public class VFXInteractValueContainer : MonoBehaviour
+namespace Salmeun.VFX
 {
-    private const int Capacity = 128;
+    public sealed class VFXInteractValueContainer : MonoBehaviour
+    {
+        public VisualEffect vfx;
+        [SerializeField] private VFXProgressScenario vfxProgressScenario;
+        [SerializeField] public string scenarioKey;
+        [NonSerialized] public bool loadSuccess;
 
-    public VisualEffect vfx;
-#if UNITY_EDITOR
-    [SerializeField] public string scnarioKey;
-    public bool _loadSuccess;
-#endif
-    public string[] InteractValueKeys => _interactValueKeys;
-    private string[] _interactValueKeys = Array.Empty<string>();
-    [SerializeField] public List<VFXInteractValue> interactItems = new List<VFXInteractValue>(Capacity);
-    private Dictionary<string , VFXInteractValue> scenarioItemsDict = new Dictionary<string , VFXInteractValue>(Capacity);
-    
-    // cached Exposed Property Names work flow
-    private void OnEnable()
-    {
-        Init();
-    }
-    private void OnDestroy()
-    {
-        scenarioItemsDict.Clear();
-    }
+        public string[] InteractValueKeys => _interactValueKeys;
+        private string[] _interactValueKeys = Array.Empty<string>();
 
-    private void Init()
-    {
-        int length = interactItems.Count;
-        _interactValueKeys = new string[length];
-        scenarioItemsDict.Clear();
-        
-        for (int index = 0; index < length; index++)
+        [SerializeField] public List<VFXInteractValue> interactItems = new();
+        private readonly Dictionary<string, VFXInteractValue> _scenarioItemsDict = new();
+
+        private void OnEnable() => Init();
+
+        private void OnDestroy() => _scenarioItemsDict.Clear();
+
+        private void Init()
         {
-            VFXInteractValue item = interactItems[index];
-            _interactValueKeys[index] = item.displayName;
-            scenarioItemsDict.TryAdd(_interactValueKeys[index], item);
-        }
-    }
+            var length = interactItems.Count;
+            _interactValueKeys = new string[length];
+            _scenarioItemsDict.Clear();
 
-    public bool TryGetValue(string propertyName, out VFXInteractValue item)
-    {
-        if (!scenarioItemsDict.TryGetValue(propertyName, out VFXInteractValue result))
-        {
-            item = null;
-            return false;
+            for (var index = 0; index < length; index++)
+            {
+                var item = interactItems[index];
+                _interactValueKeys[index] = item.displayName;
+                _scenarioItemsDict.TryAdd(_interactValueKeys[index], item);
+            }
         }
-        
-        item = result;
-        return true;
+
+        public bool TryGetValue(string propertyName, out VFXInteractValue item)
+            => _scenarioItemsDict.TryGetValue(propertyName, out item);
     }
 }

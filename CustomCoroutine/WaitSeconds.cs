@@ -1,35 +1,32 @@
- using System;
- using UnityEngine;
+using System;
+using UnityEngine;
 
- public class WaitSeconds : CustomYieldInstruction
- {
-     // 1초의 틱 (고정값)
-     readonly float TicksPerSecond = TimeSpan.TicksPerSecond;
+namespace Salmeun.Coroutine
+{
+    // DateTime 기반 실시간 대기 — Time.timeScale 영향을 받지 않음
+    public sealed class WaitSeconds : CustomYieldInstruction
+    {
+        private float _seconds;
+        private long _endTicks;
 
-     private float seconds;
+        public WaitSeconds(float seconds)
+        {
+            _seconds = Mathf.Max(seconds, 0.0001f);
+            UpdateTimer();
+        }
 
-     // x초 후의 틱
-     long m_end;
+        public WaitSeconds Reuse(float seconds)
+        {
+            _seconds = Mathf.Max(seconds, 0.0001f);
+            UpdateTimer();
+            return this;
+        }
 
-     public WaitSeconds(float seconds)
-     {
-         // 생성 시점 틱(가변값) + x 초 후 틱 (고정값)
-         this.seconds = seconds <= 0 ? 0.0001f : seconds;
-         UpdateTimer();
-     }
+        public override bool keepWaiting => DateTime.Now.Ticks < _endTicks;
 
-     public WaitSeconds WaitForSeconds(float seconds)
-     {
-         this.seconds = seconds <= 0 ? 0.0001f : seconds;
-         UpdateTimer();
-         return this;
-     }
-     // 대기조건
-
-     public override bool keepWaiting => DateTime.Now.Ticks < m_end;
-
-     private void UpdateTimer()
-     {
-         m_end = DateTime.Now.Ticks + (long)(TicksPerSecond * seconds);
-     }
- }
+        private void UpdateTimer()
+        {
+            _endTicks = DateTime.Now.Ticks + (long)(TimeSpan.TicksPerSecond * _seconds);
+        }
+    }
+}

@@ -1,29 +1,31 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 
-[System.Serializable]
-public class VFXProgressScenario : MonoBehaviour
+namespace Salmeun.VFX
 {
-   public VFXTraits vfxTraits;
-   public int currentIndex;
-   public bool isStart;
-   public bool isEnd;
-   public List<VFXProgressItem> progressItems = new List<VFXProgressItem>(128);
+    public sealed class VFXProgressScenario : MonoBehaviour
+    {
+        public VFXTraits vfxTraits;
+        public int currentIndex;
+        public bool isStart;
+        public bool isEnd;
+        public List<VFXProgressItem> progressItems = new();
 
-   public void Apply(int current)
-   {
-      if (progressItems.Count == 0)
-      {
-         Debug.Log($"progressItems Length is 0");
-         return;
-      }
-      progressItems[current].ApplyValeus(vfxTraits);
-   }
+        public void Apply(int current)
+        {
+            if (progressItems.Count == 0)
+            {
+                Debug.Log("progressItems Length is 0");
+                return;
+            }
 
-   private void Update()
-   {
-      if (!isStart || isEnd) return;
+            progressItems[current].ApplyValues(vfxTraits);
+        }
 
-      Apply(currentIndex);
-   }
+        private void Update()
+        {
+            if (!isStart || isEnd) return;
+            Apply(currentIndex);
+        }
+    }
 }

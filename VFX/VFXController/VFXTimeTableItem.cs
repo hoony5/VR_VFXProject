@@ -1,6 +1,11 @@
-﻿[System.Serializable]
-public record VFXTimeTableItem
+﻿using System;
+
+namespace Salmeun.VFX
 {
-    public int thresholdsSeconds;
-    public bool igoreOn;
+    [Serializable]
+    public sealed record VFXTimeTableItem
+    {
+        public int thresholdSeconds;
+        public bool ignoreOn;
+    }
 }

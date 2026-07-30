@@ -1,14 +1,18 @@
 ﻿using UnityEngine.VFX.Utility;
 
-[System.Serializable]
-public sealed class VFXFloat : VFXValue
+namespace Salmeun.VFX
 {
-    public VFXFloat(ExposedProperty property, float value)
+    [System.Serializable]
+    public sealed class VFXFloat : VFXValue
     {
-        displayName = property.ToString();
-        propertyType = VFXPropertyType.Float;
-        exposedProperty = property;
-        this.value = value;
+        public VFXFloat(ExposedProperty property, float value)
+        {
+            displayName = property.ToString();
+            propertyType = VFXPropertyType.Float;
+            exposedProperty = property;
+            this.value = value;
+        }
+
+        public float value;
     }
-    public float value;
 }

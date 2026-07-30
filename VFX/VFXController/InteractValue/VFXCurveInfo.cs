@@ -1,41 +1,30 @@
 ﻿using UnityEngine;
 using UnityEngine.VFX.Utility;
 
-[System.Serializable]
-public sealed class VFXCurveInfo : VFXValueInfo
+namespace Salmeun.VFX
 {
-    public VFXCurveInfo(ExposedProperty property, AnimationCurve value)
+    [System.Serializable]
+    public sealed class VFXCurveInfo : VFXValueInfo
     {
-        vfxCurve = new VFXCurve(property, value);
-    }
-    [SerializeField] private VFXCurve vfxCurve;
-        
-    [SerializeField] private AnimationCurve start; 
-    [SerializeField] private AnimationCurve end;
+        public VFXCurveInfo(ExposedProperty property, AnimationCurve value)
+        {
+            vfxCurve = new VFXCurve(property, value);
+        }
 
-    public override VFXPropertyType GetPropertyType()
-    {
-        return vfxCurve.propertyType;
-    }
+        [SerializeField] private VFXCurve vfxCurve;
+        [SerializeField] private AnimationCurve start;
+        [SerializeField] private AnimationCurve end;
 
-    public AnimationCurve Value => vfxCurve.value;
-    public void SaveStartValue(AnimationCurve startValue)
-    {
-        start = startValue;
-    }
+        public AnimationCurve Value => vfxCurve.value;
 
-    public override ExposedProperty GetExposedPropertyID()
-    {
-        return vfxCurve.exposedProperty;
-    }
+        public override VFXPropertyType GetPropertyType() => vfxCurve.propertyType;
 
-    public override void Reset()
-    {
-        vfxCurve.value = start;
-    }
+        public override ExposedProperty GetExposedPropertyID() => vfxCurve.exposedProperty;
 
-    public void ConvertToEnd()
-    {
-        vfxCurve.value = end;
+        public override void Reset() => vfxCurve.value = start;
+
+        public void SaveStartValue(AnimationCurve startValue) => start = startValue;
+
+        public void ConvertToEnd() => vfxCurve.value = end;
     }
 }

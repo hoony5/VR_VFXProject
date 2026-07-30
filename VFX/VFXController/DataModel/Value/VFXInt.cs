@@ -1,14 +1,18 @@
 ﻿using UnityEngine.VFX.Utility;
 
-[System.Serializable]
-public sealed class VFXInt : VFXValue
+namespace Salmeun.VFX
 {
-    public VFXInt(ExposedProperty property, int value)
+    [System.Serializable]
+    public sealed class VFXInt : VFXValue
     {
-        displayName = property.ToString();
-        propertyType = VFXPropertyType.Int;
-        exposedProperty = property;
-        this.value = value;
+        public VFXInt(ExposedProperty property, int value)
+        {
+            displayName = property.ToString();
+            propertyType = VFXPropertyType.Int;
+            exposedProperty = property;
+            this.value = value;
+        }
+
+        public int value;
     }
-    public int value;
 }

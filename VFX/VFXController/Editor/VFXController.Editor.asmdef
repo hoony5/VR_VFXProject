@@ -1,0 +1,19 @@
+{
+    "name": "VFXController.Editor",
+    "rootNamespace": "Salmeun.VFX.Editor",
+    "references": [
+        "VFXController",
+        "Unity.VisualEffectGraph.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,17 @@
+{
+    "name": "VFXController",
+    "rootNamespace": "Salmeun.VFX",
+    "references": [
+        "Unity.VisualEffectGraph.Runtime",
+        "NaughtyAttributes.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
