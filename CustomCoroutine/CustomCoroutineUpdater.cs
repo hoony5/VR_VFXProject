@@ -15,15 +15,10 @@ namespace Salmeun.Coroutine
     {
         private const int DefaultCapacity = 32;
 
-        private List<CustomCoroutine> _coroutines;
+        private readonly List<CustomCoroutine> _coroutines = new(DefaultCapacity);
 
         [SerializeField] private UpdateTiming updateTiming;
         [SerializeField] private bool debugOn;
-
-        private void Awake()
-        {
-            _coroutines = new List<CustomCoroutine>(DefaultCapacity);
-        }
 
         private void OnDisable()
         {

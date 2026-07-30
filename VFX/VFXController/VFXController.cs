@@ -14,19 +14,12 @@ namespace Salmeun.VFX
         [Header("Editor Only, Not Affect Runtime")]
         [SerializeField] private VisualEffect vfx;
 
-        private List<VFXExposedProperty> _vfxExposedPropertyList;
-        private VFXControllerInitializer _initializer;
-
-        private void OnEnable()
-        {
-            _vfxExposedPropertyList = new List<VFXExposedProperty>();
-            _initializer = new VFXControllerInitializer();
-        }
+        private readonly List<VFXExposedProperty> _vfxExposedPropertyList = new();
+        private readonly VFXControllerInitializer _initializer = new();
 
         public void MigrateVFXPropertiesDatas(VFXValueContainer valueInfo)
         {
-            _vfxExposedPropertyList = new List<VFXExposedProperty>();
-            _initializer = new VFXControllerInitializer();
+            _vfxExposedPropertyList.Clear();
             _initializer.MigrateVFXPropertiesData(vfx, _vfxExposedPropertyList, valueInfo);
         }
 
