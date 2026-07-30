@@ -12,6 +12,9 @@ namespace Salmeun.Coroutine
 
         private readonly List<CustomCoroutineInternal> _behaviours;
 
+        // 완료된 코루틴 인스턴스 재활용 — GC 할당 제거
+        private static readonly Stack<CustomCoroutineInternal> Pool = new(DefaultCapacity);
+
         // true면 yield return null마다 1프레임 대기 (Unity 기본 동작)
         public bool KeepWaiting { get; set; }
 
@@ -31,8 +34,11 @@ namespace Salmeun.Coroutine
 
         public void StartCoroutine(IEnumerator routine, CustomCoroutineToken token)
         {
+            var item = Pool.Count > 0 ? Pool.Pop() : new CustomCoroutineInternal();
+            item.Init(routine, token);
+
             token.BehaviourIndex = _behaviours.Count;
-            _behaviours.Add(new CustomCoroutineInternal(routine, token));
+            _behaviours.Add(item);
         }
 
         public void SetToken(int index, CustomCoroutineToken token)
@@ -47,15 +53,20 @@ namespace Salmeun.Coroutine
             if (_behaviours.Count == 0) return;
             if (token.BehaviourIndex < 0 || token.BehaviourIndex >= _behaviours.Count) return;
 
+            var item = _behaviours[token.BehaviourIndex];
             _behaviours.RemoveAt(token.BehaviourIndex);
             ReindexFrom(token.BehaviourIndex);
             token.BehaviourIndex = -1;
+            ReturnToPool(item);
         }
 
         public void StopAllCoroutines()
         {
             for (var i = 0; i < _behaviours.Count; i++)
+            {
                 _behaviours[i].Token.BehaviourIndex = -1;
+                ReturnToPool(_behaviours[i]);
+            }
 
             _behaviours.Clear();
         }
@@ -66,8 +77,10 @@ namespace Salmeun.Coroutine
             {
                 if (!Process(_behaviours[i])) continue;
 
-                _behaviours[i].Token.BehaviourIndex = -1;
+                var item = _behaviours[i];
+                item.Token.BehaviourIndex = -1;
                 _behaviours.RemoveAt(i);
+                ReturnToPool(item);
             }
         }
 
@@ -92,6 +105,12 @@ namespace Salmeun.Coroutine
                     $" | KeepGoing ? {t.KeepGoing}\n" +
                     $"==========");
             }
+        }
+
+        private static void ReturnToPool(CustomCoroutineInternal item)
+        {
+            item.Clear();
+            Pool.Push(item);
         }
 
         private void ReindexFrom(int startIndex)

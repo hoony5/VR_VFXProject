@@ -117,9 +117,10 @@ namespace Salmeun.VFX.Fire
 
         private void UpdateScenarios()
         {
-            foreach (var key in interactValueContainer.InteractValueKeys)
+            var items = interactValueContainer.interactItems;
+            for (var i = 0; i < items.Count; i++)
             {
-                if (!interactValueContainer.TryGetValue(key, out var result)) continue;
+                var result = items[i];
 
                 switch (result.propertyType)
                 {

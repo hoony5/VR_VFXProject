@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Salmeun.VFX
 {
@@ -10,15 +9,19 @@ namespace Salmeun.VFX
         public VFXTimeTableItem[] todoArray = Array.Empty<VFXTimeTableItem>();
         [NonSerialized] public VFXTimeTableItem Empty;
 
-        private Dictionary<int, VFXTimeTableItem> _eventPlanner = new();
+        private readonly Dictionary<int, VFXTimeTableItem> _eventPlanner = new();
 
         public void Init()
         {
             Empty = new VFXTimeTableItem { ignoreOn = true };
             _eventPlanner.Clear();
-            _eventPlanner = todoArray.ToDictionary(
-                key => key.thresholdSeconds,
-                value => value);
+
+            for (var i = 0; i < todoArray.Length; i++)
+            {
+                var item = todoArray[i];
+                if (item is null) continue;
+                _eventPlanner.TryAdd(item.thresholdSeconds, item);
+            }
         }
 
         public bool TryGetValue(int thresholdSeconds, out VFXTimeTableItem @event)

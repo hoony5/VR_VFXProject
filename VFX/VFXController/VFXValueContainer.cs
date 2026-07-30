@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace Salmeun.VFX
@@ -9,24 +8,24 @@ namespace Salmeun.VFX
     {
         [SerializeReference] public VFXValueInfo[] propertyValues = Array.Empty<VFXValueInfo>();
 
-        private Dictionary<string, VFXValueInfo> _propertyValueDictionary;
+        private Dictionary<string, VFXValueInfo> _propertyValueDictionary = new();
 
-        private void OnEnable()
-        {
-            _propertyValueDictionary = new Dictionary<string, VFXValueInfo>();
-            Init();
-        }
+        private void OnEnable() => Init();
 
         private void Init()
         {
-            _propertyValueDictionary = propertyValues is { Length: > 0 }
-                ? propertyValues.Where(v => v is not null).ToDictionary(
-                    key => key.GetExposedPropertyID().ToString(),
-                    value => value)
-                : new Dictionary<string, VFXValueInfo>();
+            _propertyValueDictionary.Clear();
+            if (propertyValues is not { Length: > 0 }) return;
+
+            for (var i = 0; i < propertyValues.Length; i++)
+            {
+                var value = propertyValues[i];
+                if (value is null) continue;
+                _propertyValueDictionary.TryAdd(value.GetExposedPropertyID().ToString(), value);
+            }
         }
 
-        private void OnDisable() => _propertyValueDictionary?.Clear();
+        private void OnDisable() => _propertyValueDictionary.Clear();
 
         public bool TryGetString(string exposedProperty, out VFXStringInfo value)
             => TryGetCast(exposedProperty, out value);
