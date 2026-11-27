@@ -118,3 +118,29 @@
   bound work per distinct scenario, stage a revision-pinned source-only
   consumer and reserve expensive verification for its runtime gate.
 - Rollback: F:/Git/_snapshots/VR_VFXProject-20261127-consumer-readiness.
+
+## 2026-11-27 — actual graph smoke fixture and reference coverage
+
+- Gap: source-only checks and direct proxy callbacks cannot prove graph
+  import, actual physics queries, typed graph writes or rendered
+  lifecycle behavior.
+- Resolution: prepare an explicit editor action and three real-API
+  integration tests in the existing editor test assembly. The action
+  is limited to the isolated prepared consumer; no automatic asset
+  creation or private asset copying. Use installed Unity templates at
+  execution time and a separately authored typed graph.
+- Verification failure: CS0103 for JsonUtility in the no-emit check.
+  Cause: the scoped metadata filter omitted the installed
+  UnityEngine.JSONSerializeModule, present in the reference csproj.
+  Resolution: add that required reference. Actual final VFX diagnostic
+  result is 51/51 sources; package check 59 sources, 5 asmdefs and
+  76 unique GUIDs. No NUnit or editor action executed.
+- Limit: stock loop has no exposed typed properties; the authored
+  graph contract must be completed and validated in the consumer.
+  Explicit callback invocations in EditMode are not actual PlayMode
+  lifecycle evidence. Inconclusive results must remain blocked gates.
+- Prevention: keep editor setup explicit and isolated, record real
+  resolved dependencies and test XML, preserve generated assets on
+  failure, and distinguish source validation from rendering and
+  performance measurements.
+- Rollback: F:/Git/_snapshots/VR_VFXProject-20261127-consumer-smoke.

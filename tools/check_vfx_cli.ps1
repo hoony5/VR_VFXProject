@@ -23,7 +23,7 @@ $compile = [Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new(
     [Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary).WithConcurrentBuild($false)
 $cancel = [Threading.CancellationToken]::None
 $required = @('netstandard','mscorlib','System.Runtime','UnityEngine.CoreModule','UnityEngine.PhysicsModule',
-    'UnityEngine.VFXModule','UnityEngine.IMGUIModule','UnityEditor.CoreModule','nunit.framework')
+    'UnityEngine.VFXModule','UnityEngine.IMGUIModule','UnityEngine.JSONSerializeModule','UnityEditor.CoreModule','nunit.framework')
 $optional = @('System.Core','UnityEngine.SharedInternalsModule','UnityEngine.TextRenderingModule',
     'UnityEditor.IMGUIModule','UnityEditor.VFXModule')
 $refs = @{}

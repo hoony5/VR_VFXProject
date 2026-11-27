@@ -56,6 +56,10 @@ class ConsumerPreflightTests(unittest.TestCase):
         self.assertFalse((self.destination / "project/Packages/packages-lock.json").exists())
         self.assertFalse((self.destination / "project/Library").exists())
         self.assertEqual(self.receipt["sourceCommit"], self.commit)
+        guide = self.destination / PACKAGE_DIR / "docs/consumer-smoke.md"
+        self.assertEqual(guide.is_file(), "docs/consumer-smoke.md" in self.payload)
+        if guide.is_file():
+            self.assertEqual(guide.read_bytes(), self.payload["docs/consumer-smoke.md"])
 
     def test_existing_destination_is_never_overwritten(self):
         self.destination.mkdir()

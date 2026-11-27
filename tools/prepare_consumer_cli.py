@@ -20,6 +20,7 @@ from check_package_cli import check_package, ROOT
 
 SCOPES = ("CustomCoroutine", "VFX", "Tests")
 ROOT_FILES = ("package.json", "README.md", "LICENCE", *(s + ".meta" for s in SCOPES))
+OPTIONAL_FILES = ("docs/consumer-smoke.md",)
 PACKAGE_NAME = "com.salmeun.vfx"
 PACKAGE_DIR = "package/" + PACKAGE_NAME
 DIRECT_DEPENDENCIES = (
@@ -71,9 +72,9 @@ def read_archive(data):
             seen.add(name.casefold())
             require(not stat.S_ISLNK(entry.external_attr >> 16), "Symlink not allowed: " + name)
             if entry.is_dir():
-                require(path.parts[0] in SCOPES, "Unexpected directory: " + name)
+                require(path.parts[0] in SCOPES or name == "docs", "Unexpected directory: " + name)
                 continue
-            require(name in ROOT_FILES or (path.parts[0] in SCOPES and len(path.parts) > 1 and
+            require(name in ROOT_FILES or name in OPTIONAL_FILES or (path.parts[0] in SCOPES and len(path.parts) > 1 and
                     path.suffix in (".cs", ".asmdef", ".meta")), "Unexpected package file: " + name)
             files[name] = archive.read(entry)
     require(set(ROOT_FILES) <= files.keys(), "Missing package root files")
@@ -85,8 +86,14 @@ def archive_package(revision):
         ["git", "rev-parse", "--verify", "--end-of-options", revision + "^{commit}"],
         cwd=ROOT, text=True).strip()
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "Invalid Git revision")
+    # Include only the public consumer guide when present in this revision.
+    # Older receipts remain reproducible without it.
+    optional = subprocess.check_output(
+        ["git", "ls-tree", "--name-only", "-r", commit, "--", *OPTIONAL_FILES],
+        cwd=ROOT, text=True).splitlines()
+    require(set(optional) <= set(OPTIONAL_FILES), "Unexpected optional archive path")
     data = subprocess.check_output(
-        ["git", "archive", "--format=zip", commit, "--", *ROOT_FILES, *SCOPES], cwd=ROOT)
+        ["git", "archive", "--format=zip", commit, "--", *ROOT_FILES, *SCOPES, *optional], cwd=ROOT)
     return commit, read_archive(data)
 
 

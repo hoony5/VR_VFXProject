@@ -178,8 +178,12 @@ No Unity lockfile is fabricated. The verifier rejects changed or
 unexpected files/directories (including an imported Library) before
 descending into them. This is intentionally a **pre-import** check,
 not proof of dependency resolution, configured URP rendering or VFX
-execution. The consumer has no authored scene or graph; those and
-actual NUnit execution remain the next authorized runtime gate.
+execution. The pre-import consumer intentionally contains no generated
+scene or graph. Its opt-in test assembly includes an isolated smoke
+scene setup action, real graph/physics integration fixtures, and a
+typed-graph contract. See [consumer smoke validation](docs/consumer-smoke.md)
+before running the authorized editor/runtime gate. Nothing is generated
+automatically on package import.
 
 ## Project Structure
 

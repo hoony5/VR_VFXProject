@@ -121,15 +121,36 @@ The coroutine assembly was unchanged and was not re-diagnosed in this
 batch. Total authored NUnit cases: 34 (not executed).
 The consumer contains no configured URP pipeline asset or VFX graph.
 
+## Consumer smoke fixtures (after cf87604)
+
+- Added a test-only, opt-in editor setup action restricted to the
+  isolated preflight bundle and its resolved local package. It clones
+  installed URP pipeline configuration, imports two local stock loop
+  templates and saves a two-effect smoke scene. No generation occurs
+  automatically; this action is authored, not executed.
+- Added real VisualEffect graph playback ownership, actual nearest-hit
+  physics/occlusion, and typed-graph migration/write NUnit cases.
+  The typed graph still requires explicitly authored exposed float,
+  int, bool and Vector3 properties. Missing prerequisites are
+  inconclusive, not successful tests. See docs/consumer-smoke.md.
+- Initial static check failed with CS0103 for JsonUtility; the CLI
+  reference filter lacked the existing UnityEngine.JSONSerializeModule.
+  Added that actual reference and rechecked successfully.
+- Actual scoped diagnostics: 47 runtime + 2 editor + 2 test source
+  files passed. Package check: 59 C# sources, 5 asmdefs, 76 GUIDs.
+  37 NUnit cases are authored, not executed. Production runtime was
+  unchanged; no coroutine re-diagnosis or Unity launch.
+
 ## Next priority
 
-The isolated source-only consumer is the handoff for actual Unity
-validation. Open/import that consumer only when execution is authorized,
-resolve packages, configure the render pipeline and original VFX graph,
-run NUnit (including prefab/Undo round trips), and inspect playback,
-physics, allocations and device rendering. No build or import is needed
-for further preflight checks. Do not treat static source diagnostics as
-runtime proof or silently retune existing PerSample data.
+The new revision-pinned consumer is the handoff for actual Unity
+validation. The exact setup, typed graph contract and acceptance
+gates are in docs/consumer-smoke.md. Import and configure only after
+execution is authorized. Record the real lockfile, NUnit XML,
+visible lifecycle results and performance evidence. The new smoke
+setup/test source does not establish imported assets, GPU behavior
+or actual test success. Do not repeatedly regenerate the same source
+snapshot or retune existing PerSample data without evidence.
 
 No standalone Unity project or runtime performance evidence exists in
 this checkout. The previously reviewed private VR template remains
@@ -139,4 +160,5 @@ Local rollback checkpoints:
 F:/Git/_snapshots/VR_VFXProject-20261127-coroutine and
 F:/Git/_snapshots/VR_VFXProject-20261127-vfx-contract and
 F:/Git/_snapshots/VR_VFXProject-20261127-vfx-authoring-rate and
-F:/Git/_snapshots/VR_VFXProject-20261127-consumer-readiness.
+F:/Git/_snapshots/VR_VFXProject-20261127-consumer-readiness and
+F:/Git/_snapshots/VR_VFXProject-20261127-consumer-smoke.
