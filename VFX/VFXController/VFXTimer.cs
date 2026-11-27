@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using System;
+using UnityEngine;
 using UnityEngine.Events;
 
 namespace Salmeun.VFX
@@ -10,61 +11,66 @@ namespace Salmeun.VFX
         [SerializeField] private VFXTimeTable _vfxTimeTable = new();
         [SerializeField] private int currentSeconds;
 
+        private const int MaxCatchUpPerScenario = 64;
         private int _timeOffset;
+        private ulong _runRevision;
+        private bool _running;
         public bool isStart;
         public UnityEvent<int> onStartVFX;
         public UnityEvent<int> onStopVFX;
+        public int CurrentSeconds => currentSeconds;
 
-        private void Update() => ReadScenarios();
-
-        private void ReadScenarios()
+        internal void BeginRun(int offset)
         {
-            if (isStart)
-            {
-                isStart = false;
-                _timeOffset = vfxController.GetProgressTime().Seconds;
-            }
-
-            if (!vfxController.IsPlaying()) return;
-
-            UpdateScenario();
-            currentSeconds = vfxController.GetProgressTime().Seconds - _timeOffset;
+            _runRevision++;
+            _timeOffset = offset;
+            currentSeconds = 0;
+            isStart = false;
+            _vfxTimeTable ??= new VFXTimeTable();
+            _vfxTimeTable.Init();
+            foreach (var scenario in _vfxProgressScenarios ?? Array.Empty<VFXProgressScenario>())
+                if (scenario != null) scenario.ResetProgress();
+            _running = true;
         }
 
-        private void UpdateScenario()
+        internal void EndRun()
         {
-            if (_vfxProgressScenarios is null) return;
+            _runRevision++;
+            _running = false;
+            isStart = false;
+            foreach (var scenario in _vfxProgressScenarios ?? Array.Empty<VFXProgressScenario>())
+                if (scenario != null) scenario.StopProgress();
+        }
 
-            foreach (var scenario in _vfxProgressScenarios)
+        private void Update()
+        {
+            if (vfxController == null || !vfxController.IsPlaying())
             {
-                if (!scenario.gameObject.activeInHierarchy) continue;
-
-                if (scenario.currentIndex == scenario.progressItems.Count - 1)
+                if (_running || isStart) EndRun();
+                return;
+            }
+            var elapsed = VFXModel.WholeSeconds(vfxController.GetProgressTime());
+            if (isStart) BeginRun(elapsed);
+            if (!_running) return;
+            currentSeconds = Math.Max(0, elapsed - _timeOffset);
+            var due = _vfxTimeTable.DueCount(currentSeconds);
+            var revision = _runRevision;
+            foreach (var scenario in _vfxProgressScenarios ?? Array.Empty<VFXProgressScenario>())
+            {
+                if (scenario == null || !scenario.isActiveAndEnabled) continue;
+                for (var i = 0; i < MaxCatchUpPerScenario; i++)
                 {
-                    scenario.isStart = false;
-                    scenario.isEnd = true;
-                    return;
+                    if (!_running || revision != _runRevision || !isActiveAndEnabled ||
+                        vfxController == null || !vfxController.IsPlaying()) return;
+                    if (scenario == null || !scenario.Advance(due)) break;
                 }
-
-                if (!_vfxTimeTable.TryGetValue(currentSeconds, out var @event))
-                    return;
-
-                if (currentSeconds < @event.thresholdSeconds) return;
-
-                if (!scenario.isStart)
-                {
-                    scenario.isStart = true;
-                    scenario.isEnd = false;
-                }
-
-                scenario.currentIndex++;
             }
         }
 
         private void OnDisable()
         {
+            EndRun();
             currentSeconds = 0;
-            isStart = false;
         }
     }
 }

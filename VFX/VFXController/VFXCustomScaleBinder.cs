@@ -10,7 +10,7 @@ namespace Salmeun.VFX
     {
         public string Property
         {
-            get => m_Property;
+            get => m_Property?.ToString() ?? string.Empty;
             set
             {
                 m_Property = value;
@@ -37,10 +37,12 @@ namespace Salmeun.VFX
         private void UpdateSubProperties() => _scale = m_Property;
 
         public override bool IsValid(VisualEffect component)
-            => Target != null && component.HasVector3((int)_scale);
+            => Target != null && component != null && _scale != null && component.HasVector3((int)_scale);
 
         public override void UpdateBinding(VisualEffect component)
-            => component.SetVector3((int)_scale, Target.localScale);
+        {
+            if (IsValid(component)) component.SetVector3((int)_scale, Target.localScale);
+        }
 
         public override string ToString()
             => $"Scale : '{m_Property}' -> {(Target == null ? "(null)" : Target.name)}";

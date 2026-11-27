@@ -13,19 +13,21 @@ namespace Salmeun.VFX
 
         public void ApplyValues(VFXTraits traits)
         {
+            if (traits == null || traits.controller == null || interactValues == null) return;
             for (var i = 0; i < interactValues.Count; i++)
             {
                 var interactValue = interactValues[i];
+                if (interactValue == null || interactValue.vfxValue == null) continue;
 
                 switch (interactValue.propertyType)
                 {
                     case VFXPropertyType.Float:
                         if (interactValue.vfxValue is VFXFloat floatValue)
-                            interactValue.ApplyFloat(traits, floatValue.value);
+                            interactValue.ApplyFloat(traits, 1f);
                         continue;
                     case VFXPropertyType.Int:
                         if (interactValue.vfxValue is VFXInt intValue)
-                            interactValue.ApplyInt(traits, intValue.value > 0 ? intValue.value : 1);
+                            interactValue.ApplyInt(traits, 1);
                         continue;
                     case VFXPropertyType.Bool:
                         if (interactValue.vfxValue is VFXBool boolValue)
@@ -33,14 +35,14 @@ namespace Salmeun.VFX
                         continue;
                     case VFXPropertyType.Vector2:
                         if (interactValue.vfxValue is VFXVector2 vector2Value)
-                            interactValue.ApplyVector2(traits, interactValue.axis, vector2Value.value);
+                            interactValue.ApplyVector2(traits, interactValue.axis, Vector2.right);
                         continue;
                     case VFXPropertyType.Vector3:
                         if (interactValue.vfxValue is not VFXVector3 vector3Value) continue;
                         if (interactValue.isScale)
-                            interactValue.ApplyScale(traits, interactValue.axis, vector3Value.value);
+                            interactValue.ApplyScale(traits, interactValue.axis, Vector3.right);
                         else
-                            interactValue.ApplyVector3(traits, interactValue.axis, vector3Value.value);
+                            interactValue.ApplyVector3(traits, interactValue.axis, Vector3.right);
                         continue;
                     case VFXPropertyType.String:
                         interactValue.ApplyString(traits, VFXStepType.Current);

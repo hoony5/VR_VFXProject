@@ -1,0 +1,11 @@
+{
+    "name": "com.salmeun.vfx",
+    "version": "0.1.0",
+    "displayName": "Salmeun VFX",
+    "description": "Source-only coroutine, VFX property, scenario and interaction library.",
+    "unity": "6000.7",
+    "license": "MPL-2.0",
+    "dependencies": {
+        "com.unity.visualeffectgraph": "17.7.0"
+    }
+}

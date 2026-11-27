@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using UnityEngine;
 using UnityEngine.VFX.Utility;
 
@@ -10,6 +10,10 @@ namespace Salmeun.VFX
         public VFXVector3Info(ExposedProperty property, Vector3 value)
         {
             vfxVector3 = new VFXVector3(property, value);
+            displayName = property.ToString();
+            start = value;
+            min = Vector3.one * float.MinValue;
+            max = Vector3.one * float.MaxValue;
         }
 
         [SerializeField] private VFXVector3 vfxVector3;
@@ -21,105 +25,57 @@ namespace Salmeun.VFX
         public Vector3 Value => vfxVector3.value;
         public Vector3 MaxValue => max;
 
-        public override VFXPropertyType GetPropertyType() => vfxVector3.propertyType;
+        public override VFXPropertyType GetPropertyType() => VFXPropertyType.Vector3;
 
-        public override ExposedProperty GetExposedPropertyID() => vfxVector3.exposedProperty;
+        public override ExposedProperty GetExposedPropertyID() => vfxVector3?.exposedProperty;
 
         public override void Reset() => vfxVector3.value = start;
 
         public void SaveStartValue(Vector3 startValue) => start = startValue;
 
-        private bool IsMinValue(Axis axis)
+        public void AddX(Vector3 value) => TryAdd(Axis.X, value);
+        public void AddY(Vector3 value) => TryAdd(Axis.Y, value);
+        public void AddZ(Vector3 value) => TryAdd(Axis.Z, value);
+        public void AddXY(Vector3 value) => TryAdd(Axis.XY, value);
+        public void AddXZ(Vector3 value) => TryAdd(Axis.XZ, value);
+        public void AddYZ(Vector3 value) => TryAdd(Axis.YZ, value);
+        public void AddXYZ(Vector3 value) => TryAdd(Axis.XYZ, value);
+
+        internal bool TryAdd(Axis axis, Vector3 value)
         {
-            return axis switch
+            var next = vfxVector3.value;
+            switch (axis)
             {
-                Axis.X => vfxVector3.value.x <= min.x,
-                Axis.Y => vfxVector3.value.y <= min.y,
-                Axis.Z => vfxVector3.value.z <= min.z,
-                Axis.XY => vfxVector3.value.x <= min.x && vfxVector3.value.y <= min.y,
-                Axis.XZ => vfxVector3.value.x <= min.x && vfxVector3.value.z <= min.z,
-                Axis.YZ => vfxVector3.value.y <= min.y && vfxVector3.value.z <= min.z,
-                Axis.XYZ => vfxVector3.value.x <= min.x && vfxVector3.value.y <= min.y && vfxVector3.value.z <= min.z,
-                _ => throw new InvalidEnumArgumentException("Check Axis Enum")
-            };
-        }
-
-        private bool IsMaxValue(Axis axis)
-        {
-            return axis switch
-            {
-                Axis.X => vfxVector3.value.x >= max.x,
-                Axis.Y => vfxVector3.value.y >= max.y,
-                Axis.Z => vfxVector3.value.z >= max.z,
-                Axis.XY => vfxVector3.value.x >= max.x && vfxVector3.value.y >= max.y,
-                Axis.XZ => vfxVector3.value.x >= max.x && vfxVector3.value.z >= max.z,
-                Axis.YZ => vfxVector3.value.y >= max.y && vfxVector3.value.z >= max.z,
-                Axis.XYZ => vfxVector3.value.x >= max.x && vfxVector3.value.y >= max.y && vfxVector3.value.z >= max.z,
-                _ => throw new InvalidEnumArgumentException("Check Axis Enum")
-            };
-        }
-
-        public void AddXYZ(Vector3 value)
-        {
-            vfxVector3.value += value;
-            if (IsMaxValue(Axis.XYZ))
-                vfxVector3.value = max;
-            if (IsMinValue(Axis.XYZ))
-                vfxVector3.value = min;
-        }
-
-        public void AddX(Vector3 value)
-        {
-            vfxVector3.value += new Vector3(value.x, 0, 0);
-            if (IsMaxValue(Axis.X))
-                vfxVector3.value = new Vector3(max.x, vfxVector3.value.y, vfxVector3.value.z);
-            if (IsMinValue(Axis.X))
-                vfxVector3.value = new Vector3(min.x, vfxVector3.value.y, vfxVector3.value.z);
-        }
-
-        public void AddY(Vector3 value)
-        {
-            vfxVector3.value += new Vector3(0, value.y, 0);
-            if (IsMaxValue(Axis.Y))
-                vfxVector3.value = new Vector3(vfxVector3.value.x, max.y, vfxVector3.value.z);
-            if (IsMinValue(Axis.Y))
-                vfxVector3.value = new Vector3(vfxVector3.value.x, min.y, vfxVector3.value.z);
-        }
-
-        public void AddZ(Vector3 value)
-        {
-            vfxVector3.value += new Vector3(0, 0, value.z);
-            if (IsMaxValue(Axis.Z))
-                vfxVector3.value = new Vector3(vfxVector3.value.x, vfxVector3.value.y, max.z);
-            if (IsMinValue(Axis.Z))
-                vfxVector3.value = new Vector3(vfxVector3.value.x, vfxVector3.value.y, min.z);
-        }
-
-        public void AddXY(Vector3 value)
-        {
-            vfxVector3.value += new Vector3(value.x, value.y, 0);
-            if (IsMaxValue(Axis.XY))
-                vfxVector3.value = new Vector3(max.x, max.y, vfxVector3.value.z);
-            if (IsMinValue(Axis.XY))
-                vfxVector3.value = new Vector3(min.x, min.y, vfxVector3.value.z);
-        }
-
-        public void AddXZ(Vector3 value)
-        {
-            vfxVector3.value += new Vector3(value.x, 0, value.z);
-            if (IsMaxValue(Axis.XZ))
-                vfxVector3.value = new Vector3(max.x, vfxVector3.value.y, max.z);
-            if (IsMinValue(Axis.XZ))
-                vfxVector3.value = new Vector3(min.x, vfxVector3.value.y, min.z);
-        }
-
-        public void AddYZ(Vector3 value)
-        {
-            vfxVector3.value += new Vector3(0, value.y, value.z);
-            if (IsMaxValue(Axis.YZ))
-                vfxVector3.value = new Vector3(vfxVector3.value.x, max.y, max.z);
-            if (IsMinValue(Axis.YZ))
-                vfxVector3.value = new Vector3(vfxVector3.value.x, min.y, min.z);
+                case Axis.X:
+                    if (!VFXValueBounds.TryAdd(next.x, value.x, min.x, max.x, out next.x)) return false;
+                    break;
+                case Axis.Y:
+                    if (!VFXValueBounds.TryAdd(next.y, value.y, min.y, max.y, out next.y)) return false;
+                    break;
+                case Axis.Z:
+                    if (!VFXValueBounds.TryAdd(next.z, value.z, min.z, max.z, out next.z)) return false;
+                    break;
+                case Axis.XY:
+                    if (!VFXValueBounds.TryAdd(next.x, value.x, min.x, max.x, out next.x)) return false;
+                    if (!VFXValueBounds.TryAdd(next.y, value.y, min.y, max.y, out next.y)) return false;
+                    break;
+                case Axis.XZ:
+                    if (!VFXValueBounds.TryAdd(next.x, value.x, min.x, max.x, out next.x)) return false;
+                    if (!VFXValueBounds.TryAdd(next.z, value.z, min.z, max.z, out next.z)) return false;
+                    break;
+                case Axis.YZ:
+                    if (!VFXValueBounds.TryAdd(next.y, value.y, min.y, max.y, out next.y)) return false;
+                    if (!VFXValueBounds.TryAdd(next.z, value.z, min.z, max.z, out next.z)) return false;
+                    break;
+                case Axis.XYZ:
+                    if (!VFXValueBounds.TryAdd(next.x, value.x, min.x, max.x, out next.x)) return false;
+                    if (!VFXValueBounds.TryAdd(next.y, value.y, min.y, max.y, out next.y)) return false;
+                    if (!VFXValueBounds.TryAdd(next.z, value.z, min.z, max.z, out next.z)) return false;
+                    break;
+                default: return false;
+            }
+            vfxVector3.value = next;
+            return true;
         }
     }
 }

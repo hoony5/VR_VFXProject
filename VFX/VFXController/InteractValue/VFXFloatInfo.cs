@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.VFX.Utility;
 
 namespace Salmeun.VFX
@@ -9,6 +9,10 @@ namespace Salmeun.VFX
         public VFXFloatInfo(ExposedProperty property, float value)
         {
             vfxFloat = new VFXFloat(property, value);
+            displayName = property.ToString();
+            start = value;
+            min = float.MinValue;
+            max = float.MaxValue;
         }
 
         [SerializeField] private VFXFloat vfxFloat;
@@ -19,25 +23,21 @@ namespace Salmeun.VFX
         public float Value => vfxFloat.value;
         public float MaxValue => max;
 
-        public override VFXPropertyType GetPropertyType() => vfxFloat.propertyType;
+        public override VFXPropertyType GetPropertyType() => VFXPropertyType.Float;
 
-        public override ExposedProperty GetExposedPropertyID() => vfxFloat.exposedProperty;
+        public override ExposedProperty GetExposedPropertyID() => vfxFloat?.exposedProperty;
 
         public override void Reset() => vfxFloat.value = start;
 
         public void SaveStartValue(float startValue) => start = startValue;
 
-        private bool IsMinValue() => vfxFloat.value <= min;
+        public void AddValue(float value) => TryAdd(value);
 
-        private bool IsMaxValue() => vfxFloat.value >= max;
-
-        public void AddValue(float value)
+        internal bool TryAdd(float value)
         {
-            vfxFloat.value += value;
-            if (IsMaxValue())
-                vfxFloat.value = max;
-            if (IsMinValue())
-                vfxFloat.value = min;
+            if (!VFXValueBounds.TryAdd(vfxFloat.value, value, min, max, out var next)) return false;
+            vfxFloat.value = next;
+            return true;
         }
     }
 }

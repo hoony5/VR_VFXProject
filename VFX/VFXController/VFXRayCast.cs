@@ -1,116 +1,53 @@
-using Unity.Collections;
-using Unity.Jobs;
 using UnityEngine;
 
 namespace Salmeun.VFX
 {
+    // A single synchronous ray did not benefit from scheduling a job and
+    // immediately completing it. Keep the nearest-hit/occlusion contract.
     public sealed class VFXRayCast : MonoBehaviour
     {
-        private const int RaycastCommandCount = 1;
-        private const float DefaultDistance = 10f;
-
         public bool debugOn;
         public Transform start;
-        public float distance = DefaultDistance;
+        public float distance = 10f;
         public LayerMask interactionlayer;
+        private VFXColliderProxy _receiver;
 
-        private NativeArray<RaycastCommand> _commands;
-        private NativeArray<RaycastHit> _result;
-        private JobHandle _handle;
-
-        private bool _isRayEnter;
-        private bool _isRayStay;
-        private bool _isRayExit;
-
-        private void Start() => Init();
-
-        private void Update() => RayCastJob();
-
-        private void OnDestroy() => Release();
-
-        private void Init()
+        private void Update()
         {
-            _commands = new NativeArray<RaycastCommand>(RaycastCommandCount, Allocator.Persistent);
-            _result = new NativeArray<RaycastHit>(RaycastCommandCount, Allocator.Persistent);
-        }
-
-        private void RayCastJob()
-        {
-            var origin = start.position;
-            var direction = start.forward;
-
-            _commands[0] = new RaycastCommand(
-                origin,
-                direction,
-                new QueryParameters(interactionlayer, true, QueryTriggerInteraction.UseGlobal),
-                distance);
-
-            _handle = RaycastCommand.ScheduleBatch(_commands, _result, 1, 1);
-            _handle.Complete();
-
-            if (!_handle.IsCompleted) return;
-
-            if (debugOn)
-                Debug.DrawRay(origin, direction * distance, Color.red);
-
-            if (_result.Length == 0) return;
-
-            var hit = _result[0];
-            if (hit.collider is null) return;
-
-            if (!hit.transform.TryGetComponent(out VFXColliderProxy receiver))
+            VFXColliderProxy next = null;
+            if (start != null && start.gameObject.activeInHierarchy &&
+                distance > 0f && !float.IsInfinity(distance) && !float.IsNaN(distance))
             {
-                if (_isRayExit) return;
-                SetFlagsRayExit();
-                return;
+                var origin = start.position;
+                var direction = start.forward;
+                if (debugOn) Debug.DrawRay(origin, direction * distance, Color.red);
+                if (Physics.Raycast(origin, direction, out var hit, distance, interactionlayer,
+                    QueryTriggerInteraction.UseGlobal) && hit.collider != null)
+                    next = hit.collider.GetComponentInParent<VFXColliderProxy>();
             }
-
-            if (!_isRayEnter)
+            if (_receiver != next || _receiver == null)
+                Release();
+            if (!isActiveAndEnabled || next == null) return;
+            if (_receiver == null)
             {
-                SetFlagsRayEnter();
-                receiver.RayEnter(this);
+                if (!next.TryRayEnter(this)) return;
+                if (!isActiveAndEnabled || next == null)
+                {
+                    if (next != null) next.RayExit(this);
+                    return;
+                }
+                _receiver = next;
             }
-
-            if (!_isRayStay) return;
-
-            SetFlagsRayStay();
-            receiver.RayStay(this);
+            if (!_receiver.TryRayStay(this)) Release();
         }
 
         private void Release()
         {
-            _handle.Complete();
-            _commands.Dispose();
-            _result.Dispose();
-            ResetFlags();
+            var previous = _receiver;
+            _receiver = null;
+            if (previous != null) previous.RayExit(this);
         }
 
-        private void ResetFlags()
-        {
-            _isRayEnter = false;
-            _isRayStay = false;
-            _isRayExit = false;
-        }
-
-        private void SetFlagsRayEnter()
-        {
-            _isRayEnter = true;
-            _isRayStay = true;
-            _isRayExit = false;
-        }
-
-        private void SetFlagsRayStay()
-        {
-            _isRayEnter = false;
-            _isRayStay = true;
-            _isRayExit = false;
-        }
-
-        private void SetFlagsRayExit()
-        {
-            _isRayEnter = false;
-            _isRayStay = false;
-            _isRayExit = true;
-        }
+        private void OnDisable() => Release();
     }
 }

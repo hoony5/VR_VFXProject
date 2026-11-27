@@ -27,9 +27,10 @@ namespace Salmeun.VFX
         public void ApplyInt(VFXTraits traits, int value)
         {
             if (vfxValue is not VFXInt scenarioItem) return;
-            var scaled = value * scenarioItem.value * deltaSpeed;
+            var scaled = (double)value * scenarioItem.value * deltaSpeed;
+            if (double.IsNaN(scaled) || double.IsInfinity(scaled)) return;
             traits.controller.AddInt(traits.localVFX, traits.valueInfo, vfxValue.displayName,
-                scaled > 0 ? (int)scaled : 1);
+                (int)System.Math.Max(int.MinValue, System.Math.Min(int.MaxValue, scaled)));
         }
 
         public void ApplyBool(VFXTraits traits, bool value)

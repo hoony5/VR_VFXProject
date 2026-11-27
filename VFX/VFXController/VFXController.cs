@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.VFX;
@@ -16,108 +16,136 @@ namespace Salmeun.VFX
 
         private readonly List<VFXExposedProperty> _vfxExposedPropertyList = new();
         private readonly VFXControllerInitializer _initializer = new();
+        private VFXTraits _mainTraits;
 
         public void MigrateVFXPropertiesDatas(VFXValueContainer valueInfo)
+            => MigrateVFXPropertiesDatas(vfx, valueInfo);
+
+        public void MigrateVFXPropertiesDatas(VisualEffect effect, VFXValueContainer valueInfo)
         {
             _vfxExposedPropertyList.Clear();
-            _initializer.MigrateVFXPropertiesData(vfx, _vfxExposedPropertyList, valueInfo);
+            _initializer.MigrateVFXPropertiesData(effect, _vfxExposedPropertyList, valueInfo);
         }
 
-        public bool IsPlaying() => model.isPlaying;
+        public bool IsPlaying() => model != null && model.isPlaying;
 
         public void StartPlay(VFXTraits traits)
         {
-            if (traits.localVFX is null) return;
+            if (!isActiveAndEnabled || traits == null || !traits.isActiveAndEnabled ||
+                traits.localVFX == null || traits.localVFX.visualEffectAsset == null || model == null) return;
+            if (traits.isMainVFX && IsPlaying()) return;
+            if (traits.valueInfo != null &&
+                !_initializer.TrySaveStartVFXValues(traits.localVFX, traits.valueInfo)) return;
             traits.localVFX.Play();
 
             if (traits.isMainVFX)
-                model.isPlaying = true;
-
-            if (timer)
             {
-                timer.onStartVFX?.Invoke(model.GetCurrentTime().Seconds);
-                timer.isStart = true;
+                _mainTraits = traits;
+                model.isPlaying = true;
+                model.StartTimer();
+                if (timer != null)
+                {
+                    timer.BeginRun(0);
+                    timer.onStartVFX?.Invoke(0);
+                }
             }
-
-            _initializer.SaveStartVFXValues(traits.localVFX, traits.valueInfo);
         }
 
         public void StopPlay(VFXTraits traits)
         {
-            if (traits.localVFX is null) return;
-            traits.localVFX.Stop();
+            if (traits == null) return;
+            if (traits.localVFX != null) traits.localVFX.Stop();
+            if (_mainTraits == traits) StopMain();
+        }
 
-            if (traits.isMainVFX)
-                model.isPlaying = false;
-
-            if (timer)
+        private void StopMain()
+        {
+            var elapsed = VFXModel.WholeSeconds(GetProgressTime());
+            var wasPlaying = IsPlaying();
+            _mainTraits = null;
+            if (model != null)
             {
-                timer.onStopVFX?.Invoke(model.GetCurrentTime().Seconds);
-                timer.isStart = false;
+                model.isPlaying = false;
+                model.StopTimer();
+            }
+            if (timer != null)
+            {
+                timer.EndRun();
+                if (wasPlaying) timer.onStopVFX?.Invoke(elapsed);
             }
         }
 
-        public void SendToBrainHitEnter(bool setActive) => model.isHitEnter = setActive;
+        private void OnDisable()
+        {
+            if (_mainTraits != null && _mainTraits.localVFX != null) _mainTraits.localVFX.Stop();
+            StopMain();
+        }
 
-        public void SendToBrainHitStay(bool setActive) => model.isHitStay = setActive;
+        public void SendToBrainHitEnter(bool setActive) { if (model != null) model.isHitEnter = setActive; }
 
-        public void SendToBrainHitExit(bool setActive) => model.isHitExit = setActive;
+        public void SendToBrainHitStay(bool setActive) { if (model != null) model.isHitStay = setActive; }
 
-        public TimeSpan GetProgressTime() => model.GetCurrentTime();
+        public void SendToBrainHitExit(bool setActive) { if (model != null) model.isHitExit = setActive; }
+
+        public TimeSpan GetProgressTime() => model != null ? model.GetCurrentTime() : TimeSpan.Zero;
+
+        private static bool HasTarget(VisualEffect target, string property) =>
+            target != null && target.visualEffectAsset != null && !string.IsNullOrWhiteSpace(property);
 
         public float GetFloat(VisualEffect target, VFXValueContainer valueInfo, string property,
             VFXValueLoadType loadType)
         {
-            if (loadType is VFXValueLoadType.Raw) return target.GetFloat(property);
-            return valueInfo.TryGetFloat(property, out var result) ? result.Value : 0;
+            if (loadType is VFXValueLoadType.Raw) return HasTarget(target, property) && target.HasFloat(property) ? target.GetFloat(property) : 0f;
+            return valueInfo != null && valueInfo.TryGetFloat(property, out var result) ? result.Value : 0;
         }
 
         public int GetInt(VisualEffect target, VFXValueContainer valueInfo, string property,
             VFXValueLoadType loadType)
         {
-            if (loadType is VFXValueLoadType.Raw) return target.GetInt(property);
-            return valueInfo.TryGetInt(property, out var result) ? result.Value : 0;
+            if (loadType is VFXValueLoadType.Raw) return HasTarget(target, property) && target.HasInt(property) ? target.GetInt(property) : 0;
+            return valueInfo != null && valueInfo.TryGetInt(property, out var result) ? result.Value : 0;
         }
 
         public bool GetBool(VisualEffect target, VFXValueContainer valueInfo, string property,
             VFXValueLoadType loadType)
         {
-            if (loadType is VFXValueLoadType.Raw) return target.GetBool(property);
-            return valueInfo.TryGetBool(property, out var result) && result.Value;
+            if (loadType is VFXValueLoadType.Raw) return HasTarget(target, property) && target.HasBool(property) ? target.GetBool(property) : false;
+            return valueInfo != null && valueInfo.TryGetBool(property, out var result) && result.Value;
         }
 
         public AnimationCurve GetCurve(VisualEffect target, VFXValueContainer valueInfo, string property,
             VFXValueLoadType loadType)
         {
-            if (loadType is VFXValueLoadType.Raw) return target.GetAnimationCurve(property);
-            return valueInfo.TryGetCurve(property, out var result) ? result.Value : null;
+            if (loadType is VFXValueLoadType.Raw) return HasTarget(target, property) && target.HasAnimationCurve(property) ? target.GetAnimationCurve(property) : null;
+            return valueInfo != null && valueInfo.TryGetCurve(property, out var result) ? result.Value : null;
         }
 
         public Vector2 GetVector2(VisualEffect target, VFXValueContainer valueInfo, string property,
             VFXValueLoadType loadType)
         {
-            if (loadType is VFXValueLoadType.Raw) return target.GetVector2(property);
-            return valueInfo.TryGetVector2(property, out var result) ? result.Value : Vector2.zero;
+            if (loadType is VFXValueLoadType.Raw) return HasTarget(target, property) && target.HasVector2(property) ? target.GetVector2(property) : Vector2.zero;
+            return valueInfo != null && valueInfo.TryGetVector2(property, out var result) ? result.Value : Vector2.zero;
         }
 
         public Vector3 GetVector3(VisualEffect target, VFXValueContainer valueInfo, string property,
             VFXValueLoadType loadType)
         {
-            if (loadType is VFXValueLoadType.Raw) return target.GetVector3(property);
-            return valueInfo.TryGetVector3(property, out var result) ? result.Value : Vector3.zero;
+            if (loadType is VFXValueLoadType.Raw) return HasTarget(target, property) && target.HasVector3(property) ? target.GetVector3(property) : Vector3.zero;
+            return valueInfo != null && valueInfo.TryGetVector3(property, out var result) ? result.Value : Vector3.zero;
         }
 
         public Gradient GetGradient(VisualEffect target, VFXValueContainer valueInfo, string property,
             VFXValueLoadType loadType)
         {
-            if (loadType is VFXValueLoadType.Raw) return target.GetGradient(property);
-            return valueInfo.TryGetGradient(property, out var result) ? result.Value : null;
+            if (loadType is VFXValueLoadType.Raw) return HasTarget(target, property) && target.HasGradient(property) ? target.GetGradient(property) : null;
+            return valueInfo != null && valueInfo.TryGetGradient(property, out var result) ? result.Value : null;
         }
 
         public void SendString(VisualEffect target, VFXValueContainer valueInfo, string property,
             VFXStepType stepType)
         {
-            if (!valueInfo.TryGetString(property, out var result))
+            if (!HasTarget(target, property) || valueInfo == null || !valueInfo.TryGetString(property, out var result) ||
+                !valueInfo.TryBindTarget(target))
                 return;
 
             switch (stepType)
@@ -125,11 +153,12 @@ namespace Salmeun.VFX
                 case VFXStepType.Manually:
                     break;
                 case VFXStepType.Current:
-                    target.SendEvent(result.Value);
+                    if (result.TryEventId(stepType, out var currentEvent)) target.SendEvent(currentEvent);
                     break;
                 case VFXStepType.Next:
+                    if (!result.TryEventId(stepType, out var nextEvent)) break;
                     result.ConvertToEnd();
-                    target.SendEvent(result.Value);
+                    target.SendEvent(nextEvent);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(stepType), stepType, null);
@@ -138,7 +167,8 @@ namespace Salmeun.VFX
 
         public void AddTransformScale(Transform transform, Axis axis, Vector3 value)
         {
-            transform.localScale += axis switch
+            if (transform == null) return;
+            var next = transform.localScale + (axis switch
             {
                 Axis.X => new Vector3(value.x, 0, 0),
                 Axis.Y => new Vector3(0, value.y, 0),
@@ -148,117 +178,95 @@ namespace Salmeun.VFX
                 Axis.YZ => new Vector3(0, value.y, value.z),
                 Axis.XYZ => value,
                 _ => throw new ArgumentOutOfRangeException(nameof(axis), axis, null)
-            };
+            });
+            if (VFXValueBounds.Finite(next.x) && VFXValueBounds.Finite(next.y) && VFXValueBounds.Finite(next.z))
+                transform.localScale = next;
         }
 
         public bool AddFloat(VisualEffect target, VFXValueContainer valueInfo, string property, float value)
         {
-            if (!valueInfo.TryGetFloat(property, out var result))
+            if (!HasTarget(target, property) || valueInfo == null || !valueInfo.TryGetFloat(property, out var result))
                 return false;
+            var id = (int)result.GetExposedPropertyID();
+            if (!target.HasFloat(id) || !valueInfo.TryBindTarget(target)) return false;
 
-            result.AddValue(value);
-            target.SetFloat(property, result.Value);
+            if (!result.TryAdd(value)) return false;
+            target.SetFloat(id, result.Value);
             return true;
         }
 
         public bool AddInt(VisualEffect target, VFXValueContainer valueInfo, string property, int value)
         {
-            if (!valueInfo.TryGetInt(property, out var result))
+            if (!HasTarget(target, property) || valueInfo == null || !valueInfo.TryGetInt(property, out var result))
                 return false;
+            var id = (int)result.GetExposedPropertyID();
+            if (!target.HasInt(id) || !valueInfo.TryBindTarget(target)) return false;
 
-            result.AddValue(value);
-            target.SetInt(property, result.Value);
+            if (!result.TryAdd(value)) return false;
+            target.SetInt(id, result.Value);
             return true;
         }
 
         public bool SetBool(VisualEffect target, VFXValueContainer valueInfo, string property, bool value)
         {
-            if (!valueInfo.TryGetBool(property, out var result))
+            if (!HasTarget(target, property) || valueInfo == null || !valueInfo.TryGetBool(property, out var result))
                 return false;
+            var id = (int)result.GetExposedPropertyID();
+            if (!target.HasBool(id) || !valueInfo.TryBindTarget(target)) return false;
 
             result.SetValue(value);
-            target.SetBool(property, result.Value);
+            target.SetBool(id, result.Value);
             return true;
         }
 
         public bool AddVector2(VisualEffect target, VFXValueContainer valueInfo, string property, Axis axis,
             Vector2 value)
         {
-            if (!valueInfo.TryGetVector2(property, out var result))
+            if (!HasTarget(target, property) || valueInfo == null || !valueInfo.TryGetVector2(property, out var result))
                 return false;
+            var id = (int)result.GetExposedPropertyID();
+            if (!target.HasVector2(id) || !valueInfo.TryBindTarget(target)) return false;
 
-            switch (axis)
-            {
-                case Axis.X:
-                    result.AddX(value);
-                    break;
-                case Axis.Y:
-                    result.AddY(value);
-                    break;
-                case Axis.XY:
-                    result.AddXY(value);
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(axis), axis, null);
-            }
+            if (!result.TryAdd(axis, value)) return false;
 
-            target.SetVector2(property, result.Value);
+            target.SetVector2(id, result.Value);
             return true;
         }
 
         public bool AddVector3(VisualEffect target, VFXValueContainer valueInfo, string property, Axis axis,
             Vector3 value)
         {
-            if (!valueInfo.TryGetVector3(property, out var result))
+            if (!HasTarget(target, property) || valueInfo == null || !valueInfo.TryGetVector3(property, out var result))
                 return false;
+            var id = (int)result.GetExposedPropertyID();
+            if (!target.HasVector3(id) || !valueInfo.TryBindTarget(target)) return false;
 
-            switch (axis)
-            {
-                case Axis.X:
-                    result.AddX(value);
-                    break;
-                case Axis.Y:
-                    result.AddY(value);
-                    break;
-                case Axis.Z:
-                    result.AddZ(value);
-                    break;
-                case Axis.XY:
-                    result.AddXY(value);
-                    break;
-                case Axis.XZ:
-                    result.AddXZ(value);
-                    break;
-                case Axis.YZ:
-                    result.AddYZ(value);
-                    break;
-                case Axis.XYZ:
-                    result.AddXYZ(value);
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(axis), axis, null);
-            }
+            if (!result.TryAdd(axis, value)) return false;
 
-            target.SetVector3(property, result.Value);
+            target.SetVector3(id, result.Value);
             return true;
         }
 
         public bool SetCurveValue(VisualEffect target, VFXValueContainer valueInfo, string property,
             VFXStepType stepType)
         {
-            if (!valueInfo.TryGetCurve(property, out var result))
+            if (!HasTarget(target, property) || valueInfo == null || !valueInfo.TryGetCurve(property, out var result))
                 return false;
+            var id = (int)result.GetExposedPropertyID();
+            if (!target.HasAnimationCurve(id) || !valueInfo.TryBindTarget(target)) return false;
 
             switch (stepType)
             {
                 case VFXStepType.Manually:
                     break;
                 case VFXStepType.Current:
-                    target.SetAnimationCurve(property, result.Value);
+                    if (result.Value == null) return false;
+                    target.SetAnimationCurve(id, result.Value);
                     break;
                 case VFXStepType.Next:
+                    if (result.EndValue == null) return false;
+                    target.SetAnimationCurve(id, result.EndValue);
                     result.ConvertToEnd();
-                    target.SetAnimationCurve(property, result.Value);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(stepType), stepType, null);
@@ -270,19 +278,23 @@ namespace Salmeun.VFX
         public bool SetGradientValue(VisualEffect target, VFXValueContainer valueInfo, string property,
             VFXStepType stepType)
         {
-            if (!valueInfo.TryGetGradient(property, out var result))
+            if (!HasTarget(target, property) || valueInfo == null || !valueInfo.TryGetGradient(property, out var result))
                 return false;
+            var id = (int)result.GetExposedPropertyID();
+            if (!target.HasGradient(id) || !valueInfo.TryBindTarget(target)) return false;
 
             switch (stepType)
             {
                 case VFXStepType.Manually:
                     break;
                 case VFXStepType.Current:
-                    target.SetGradient(property, result.Value);
+                    if (result.Value == null) return false;
+                    target.SetGradient(id, result.Value);
                     break;
                 case VFXStepType.Next:
+                    if (result.EndValue == null) return false;
+                    target.SetGradient(id, result.EndValue);
                     result.ConvertToEnd();
-                    target.SetGradient(property, result.Value);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(stepType), stepType, null);

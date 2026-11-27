@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.VFX.Utility;
 
 namespace Salmeun.VFX
@@ -9,6 +9,10 @@ namespace Salmeun.VFX
         public VFXIntInfo(ExposedProperty property, int value)
         {
             vfxInt = new VFXInt(property, value);
+            displayName = property.ToString();
+            start = value;
+            min = int.MinValue;
+            max = int.MaxValue;
         }
 
         [SerializeField] private VFXInt vfxInt;
@@ -19,21 +23,21 @@ namespace Salmeun.VFX
         public int Value => vfxInt.value;
         public int MaxValue => max;
 
-        public override VFXPropertyType GetPropertyType() => vfxInt.propertyType;
+        public override VFXPropertyType GetPropertyType() => VFXPropertyType.Int;
 
-        public override ExposedProperty GetExposedPropertyID() => vfxInt.exposedProperty;
+        public override ExposedProperty GetExposedPropertyID() => vfxInt?.exposedProperty;
 
         public override void Reset() => vfxInt.value = start;
 
         public void SaveStartValue(int startValue) => start = startValue;
 
-        public void AddValue(int value)
+        public void AddValue(int value) => TryAdd(value);
+
+        internal bool TryAdd(int value)
         {
-            vfxInt.value += value;
-            if (vfxInt.value >= max)
-                vfxInt.value = max;
-            if (vfxInt.value <= min)
-                vfxInt.value = min;
+            if (!VFXValueBounds.TryAdd(vfxInt.value, value, min, max, out var next)) return false;
+            vfxInt.value = next;
+            return true;
         }
     }
 }

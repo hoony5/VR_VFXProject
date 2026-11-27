@@ -2,8 +2,7 @@
     "name": "VFXController",
     "rootNamespace": "Salmeun.VFX",
     "references": [
-        "Unity.VisualEffectGraph.Runtime",
-        "NaughtyAttributes.Core"
+        "Unity.VisualEffectGraph.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

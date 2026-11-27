@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.VFX.Utility;
 
 namespace Salmeun.VFX
@@ -9,6 +9,9 @@ namespace Salmeun.VFX
         public VFXBoolInfo(ExposedProperty property, bool value)
         {
             vfxBool = new VFXBool(property, value);
+            displayName = property.ToString();
+            start = value;
+            end = value;
         }
 
         [SerializeField] private VFXBool vfxBool;
@@ -19,9 +22,9 @@ namespace Salmeun.VFX
 
         public void SaveStartValue(bool startValue) => start = startValue;
 
-        public override VFXPropertyType GetPropertyType() => vfxBool.propertyType;
+        public override VFXPropertyType GetPropertyType() => VFXPropertyType.Bool;
 
-        public override ExposedProperty GetExposedPropertyID() => vfxBool.exposedProperty;
+        public override ExposedProperty GetExposedPropertyID() => vfxBool?.exposedProperty;
 
         public override void Reset() => vfxBool.value = start;
 

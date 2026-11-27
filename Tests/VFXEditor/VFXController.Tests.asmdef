@@ -1,0 +1,8 @@
+{
+    "name": "VFXController.Tests",
+    "rootNamespace": "Salmeun.VFX.Tests",
+    "references": ["VFXController", "Unity.VisualEffectGraph.Runtime"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

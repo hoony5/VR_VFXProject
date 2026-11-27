@@ -1,10 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.VFX;
 
-#if UNITY_EDITOR
-using NaughtyAttributes;
-#endif
-
 namespace Salmeun.VFX
 {
     public abstract class VFXTraits : MonoBehaviour
@@ -17,22 +13,21 @@ namespace Salmeun.VFX
 
         protected bool IsReset;
 
-        private void Start() => controller.StartPlay(this);
+        private void Start() => StartPlay();
+        private void OnDisable() => StopPlay();
 
-#if UNITY_EDITOR
-        [Button("Caching Property's Values : OnStart")]
-#endif
-        private void CachePropertyValues() => controller.MigrateVFXPropertiesDatas(valueInfo);
+        [ContextMenu("Cache VFX properties")]
+        private void CachePropertyValues()
+        {
+            if (controller != null && localVFX != null && valueInfo != null)
+                controller.MigrateVFXPropertiesDatas(localVFX, valueInfo);
+        }
 
-#if UNITY_EDITOR
-        [Button("Start")]
-#endif
-        public void StartPlay() => controller.StartPlay(this);
+        [ContextMenu("Start VFX")]
+        public void StartPlay() { if (controller != null) controller.StartPlay(this); }
 
-#if UNITY_EDITOR
-        [Button("Stop")]
-#endif
-        public void StopPlay() => controller.StopPlay(this);
+        [ContextMenu("Stop VFX")]
+        public void StopPlay() { if (controller != null) controller.StopPlay(this); }
 
         public virtual void ResetValue(bool setActive) => IsReset = setActive;
 

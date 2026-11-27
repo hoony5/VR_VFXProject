@@ -1,7 +1,8 @@
 # VR_VFXProject
 
 Data-driven VFX controller for Unity VR projects, built on Visual Effect Graph.  
-Targeting **Unity 6 (6000.x)**.
+Targeting Unity 6. The initial UPM contract pins Unity **6000.7** and
+Visual Effect Graph **17.7.0**; other versions are not yet validated.
 
 ## Modules
 
@@ -65,14 +66,62 @@ Data-driven VFX playback and interaction system for VR fire-extinguishing scenar
 | `VFXInteractValueContainer` | Design-time configuration of interactable VFX properties |
 | `VFXTimeTable` / `VFXTimer` | Timeline-based VFX event scheduling |
 | `VFXProgressScenario` / `VFXProgressItem` | Step-by-step VFX progression |
-| `VFXRayCast` | Job-system batch raycaster |
+| `VFXRayCast` | Single nearest-hit ray with receiver enter/stay/exit lifecycle |
 | `VFXColliderProxy` / `VFXColliderEvent` | Physics interaction layer (trigger + raycast) |
 | `DataModel/Value/*` | Serializable value wrappers (`VFXFloat`, `VFXInt`, `VFXBool`, `VFXGradient`, `VFXCurve`, etc.) |
 
-## Dependencies
+Runtime contracts:
 
-- Unity 6 (6000.x) — Visual Effect Graph package
-- [NaughtyAttributes](https://github.com/dbrizov/NaughtyAttributes) (editor inspector, VFX module only)
+- Only the main VFX starts/stops the session clock. Time uses monotonic
+  total seconds, not the seconds component of TimeSpan.
+- Each distinct enabled nonnegative timetable second applies the next
+  item once, starting at index zero. Duplicate seconds are coalesced,
+  and the first enabled entry is used. Independent active scenarios
+  catch up at most 64 authored items per update. Restart begins a fresh
+  schedule with current graph values as its baseline, not an automatic
+  rewind of authored scene transforms. Disabling the timer ends that run.
+- Timeline numeric entries are signed authored coefficients multiplied
+  by deltaSpeed once; they are no longer accumulated once per rendered
+  frame or multiplied by their own value again. Existing authored
+  content tuned to the old behavior must be checked.
+- One ray selects its nearest collider and reports receiver changes.
+  A proxy tracks physical contact identity and groups multiple contacts
+  from the same interactor. Its first/last contact controls the reset
+  state; enter/exit callbacks are per distinct interactor. Trigger stays
+  retain the 0.1 s throttle, and ray stays retain per-frame sampling.
+  Empty interactionTag means no tag filter. This is not yet a batched
+  multi-ray engine or a frame-rate-independent damage model.
+- Each mutable value container is bound to one live VisualEffect.
+  Duplicate names fail closed, event aliases do not change when their
+  current event changes, and array replacement refreshes the typed
+  index. Call RebuildIndex after in-place edits. Graph type checks
+  precede writes; selected numeric axes clamp independently.
+  Migration retains compatible existing entries and authored event
+  aliases. New numeric entries use the full finite type range, while
+  existing serialized limits are unchanged. Configure an explicit
+  finite positive maximum for a main fire-particle scale.
+
+## Dependencies and package
+
+- Unity 6000.7 / Visual Effect Graph 17.7.0
+- NaughtyAttributes is no longer required; the previous inspector
+  actions are available through Unity ContextMenu commands.
+
+The source-only UPM package is `com.salmeun.vfx`, version `0.1.0`.
+The manifest and metadata are checked, but package installation into a
+consumer project has not been executed. No private VR/DCT/Obi assets
+are included. For future consumer verification, use a local package
+dependency pointing at this checkout; opt in to its tests with
+`"testables": ["com.salmeun.vfx"]` in the consumer manifest.
+
+```powershell
+python -B tools/check_package_cli.py
+pwsh -NoProfile -File tools/check_vfx_cli.ps1 -UnityReferenceProject "path/to/existing/TestAssembly.csproj" -VfxRuntimeAssembly "path/to/Unity.VisualEffectGraph.Runtime.dll"
+```
+
+The VFX checker runs only sequential, non-concurrent no-emit diagnostics
+of the VFX runtime, editor, and test assemblies. It does not import,
+build, install dependencies, run Unity, or execute NUnit tests.
 
 ## Project Structure
 
@@ -111,6 +160,8 @@ Data-driven VFX playback and interaction system for VR fire-extinguishing scenar
 | `CustomCoroutine` | Runtime | — |
 | `VFXController` | Runtime | Unity.VisualEffectGraph.Runtime |
 | `VFXController.Editor` | Editor only | VFXController, Unity.VisualEffectGraph.Runtime |
+| `CustomCoroutine.Tests` | Editor tests | CustomCoroutine |
+| `VFXController.Tests` | Editor tests | VFXController, Unity.VisualEffectGraph.Runtime |
 
 ## License
 

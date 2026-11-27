@@ -2,10 +2,6 @@
 using UnityEngine;
 using UnityEngine.Events;
 
-#if UNITY_EDITOR
-using NaughtyAttributes;
-#endif
-
 namespace Salmeun.VFX.Fire
 {
     public sealed class VFXFireTraits : VFXTraits
@@ -30,14 +26,14 @@ namespace Salmeun.VFX.Fire
 
         private float _receiveValue;
 
-#if UNITY_EDITOR
-        [Button]
-#endif
+        [ContextMenu("Resolve main particle property")]
         private void SetMainParticle()
         {
+            mainParticleInfo = null;
+            if (valueInfo == null || interactValueContainer == null || interactValueContainer.interactItems == null) return;
             foreach (var item in interactValueContainer.interactItems)
             {
-                if (!item.isMainParticle) continue;
+                if (item == null || !item.isMainParticle || item.vfxValue == null) continue;
 
                 mainParticleInfo = valueInfo.TryGetFloat(item.vfxValue.displayName, out var info)
                     ? info
@@ -62,13 +58,16 @@ namespace Salmeun.VFX.Fire
 
         public override bool IsReceivedFloat(float value)
         {
-            if (IsReset)
+            if (IsReset || float.IsNaN(value) || float.IsInfinity(value) ||
+                controller == null || localVFX == null || valueInfo == null ||
+                interactValueContainer == null || interactValueContainer.interactItems == null)
             {
                 _receiveValue = 0;
                 return false;
             }
 
             _receiveValue = value;
+            SetMainParticle();
             CheckFireScaleType();
             UpdateScenarios();
             return true;
@@ -76,31 +75,24 @@ namespace Salmeun.VFX.Fire
 
         public void TryProxyTraitsRecvFloat(float damage)
         {
-            if (IsReset)
-            {
-                _receiveValue = 0;
-                return;
-            }
-
-            _receiveValue = damage;
-            CheckFireScaleType();
-            UpdateScenarios();
+            IsReceivedFloat(damage);
         }
 
         private void CheckFireScaleType()
         {
             if (mainParticleInfo is null) return;
 
-            var particles = controller.GetFloat(localVFX, valueInfo, mainParticleInfo.displayName,
-                VFXValueLoadType.Normalize);
+            var particles = mainParticleInfo.Value;
             var max = mainParticleInfo.MaxValue;
 
+            if (max <= 0f || max == float.MaxValue || float.IsInfinity(max) || float.IsNaN(max)) return;
             if (particles >= max * largeFireThreshold)
                 scaleType = FireScaleType.Large;
             else if (particles >= max * mediumFireThreshold)
                 scaleType = FireScaleType.Medium;
             else if (particles >= max * smallFireThreshold)
                 scaleType = FireScaleType.Small;
+            else scaleType = FireScaleType.None;
         }
 
         private VFXStepType CheckVFXStep()
@@ -121,6 +113,7 @@ namespace Salmeun.VFX.Fire
             for (var i = 0; i < items.Count; i++)
             {
                 var result = items[i];
+                if (result == null || result.vfxValue == null) continue;
 
                 switch (result.propertyType)
                 {

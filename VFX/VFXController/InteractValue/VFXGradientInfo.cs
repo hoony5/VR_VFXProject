@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.VFX.Utility;
 
 namespace Salmeun.VFX
@@ -9,6 +9,9 @@ namespace Salmeun.VFX
         public VFXGradientInfo(ExposedProperty property, Gradient value)
         {
             vfxGradient = new VFXGradient(property, value);
+            displayName = property.ToString();
+            start = value;
+            end = value;
         }
 
         [SerializeField] private VFXGradient vfxGradient;
@@ -16,10 +19,11 @@ namespace Salmeun.VFX
         [SerializeField] private Gradient end;
 
         public Gradient Value => vfxGradient.value;
+        internal Gradient EndValue => end;
 
-        public override VFXPropertyType GetPropertyType() => vfxGradient.propertyType;
+        public override VFXPropertyType GetPropertyType() => VFXPropertyType.Gradient;
 
-        public override ExposedProperty GetExposedPropertyID() => vfxGradient.exposedProperty;
+        public override ExposedProperty GetExposedPropertyID() => vfxGradient?.exposedProperty;
 
         public override void Reset() => vfxGradient.value = start;
 

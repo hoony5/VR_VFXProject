@@ -10,8 +10,7 @@ namespace Salmeun.VFX.Fire
             if (traits is not VFXFireTraits fireTraits || !fireTraits.IsValidate(interactibleFireType))
                 return;
 
-            fireTraits.IsReceivedFloat(damage);
-            fireTraits.onInteract?.Invoke(damage);
+            if (fireTraits.IsReceivedFloat(damage)) fireTraits.onInteract?.Invoke(damage);
         }
     }
 }
