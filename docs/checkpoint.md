@@ -141,6 +141,22 @@ The consumer contains no configured URP pipeline asset or VFX graph.
   37 NUnit cases are authored, not executed. Production runtime was
   unchanged; no coroutine re-diagnosis or Unity launch.
 
+## Consumer evidence checker (after c141098)
+
+- Added a read-only post-import evidence checker with exact package
+  fingerprint, resolved dependency and NUnit identity validation.
+  The 37-case denominator is derived from the pinned fixture sources,
+  including all five parameterized cases. Missing, skipped,
+  inconclusive, duplicate and unexpected tests cannot pass the gate.
+- Actual regression checks: 8/8 new Python cases passed. The existing
+  c141098 consumer's 144 package files match the source commit.
+  Actual evidence report exits 2: missing Unity-generated lockfile
+  and NUnit XML. No tests were executed by Unity.
+- Keep the existing consumer snapshot. No production C# or package
+  payload edits, no new consumer copy, and no redundant C# diagnostics.
+  See docs/consumer-results.md for evidence usage. The output is not
+  authentication of a run or a replacement for visual/physics proof.
+
 ## Next priority
 
 The new revision-pinned consumer is the handoff for actual Unity
@@ -161,4 +177,6 @@ F:/Git/_snapshots/VR_VFXProject-20261127-coroutine and
 F:/Git/_snapshots/VR_VFXProject-20261127-vfx-contract and
 F:/Git/_snapshots/VR_VFXProject-20261127-vfx-authoring-rate and
 F:/Git/_snapshots/VR_VFXProject-20261127-consumer-readiness and
-F:/Git/_snapshots/VR_VFXProject-20261127-consumer-smoke.
+F:/Git/_snapshots/VR_VFXProject-20261127-consumer-smoke and
+F:/Git/_snapshots/VR_VFXProject-20261127-consumer-evidence
+(includes actual current-evidence.json).

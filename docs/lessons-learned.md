@@ -144,3 +144,22 @@
   failure, and distinguish source validation from rendering and
   performance measurements.
 - Rollback: F:/Git/_snapshots/VR_VFXProject-20261127-consumer-smoke.
+
+## 2026-11-27 — runtime evidence acceptance boundary
+
+- Gap: a prepared package and a reported test count do not establish
+  that the actual package resolved or every authored case executed.
+  Partial, skipped or unrelated test results can have misleading counts.
+- Resolution: evaluate exact committed package bytes, actual resolved
+  dependency data, and NUnit full case identities derived from the
+  pinned test sources; reject inconsistent summary counts and
+  unsupported test conventions. Keep synthetic parser fixtures
+  separate from Unity evidence.
+- Actual verification: 8/8 Python checker regressions passed. Existing
+  consumer package identity 144/144 passed; resolved dependencies
+  and NUnit XML remain blocked (exit 2). No Unity execution or
+  runtime/performance claim.
+- Prevention: preserve the actual revision receipt and execution logs,
+  reject missing evidence, and use the real consumer for the remaining
+  runtime gates rather than repeatedly preparing more snapshots.
+- Rollback/evidence: F:/Git/_snapshots/VR_VFXProject-20261127-consumer-evidence.
