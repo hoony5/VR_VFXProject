@@ -74,12 +74,23 @@ Runtime contracts:
 
 - Only the main VFX starts/stops the session clock. Time uses monotonic
   total seconds, not the seconds component of TimeSpan.
+- Playback is owned by the controller that started the traits and by
+  the captured VisualEffect instance, not a subsequently edited field.
+  A controller rejects duplicate effect ownership within its own
+  registry and stops both main and secondary effects on disable.
+  StopPlay only stops registered playback; externally started effects
+  remain outside the controller's ownership. Re-enabling a stopped
+  controller or traits requires an explicit StartPlay.
 - Each distinct enabled nonnegative timetable second applies the next
   item once, starting at index zero. Duplicate seconds are coalesced,
   and the first enabled entry is used. Independent active scenarios
   catch up at most 64 authored items per update. Restart begins a fresh
   schedule with current graph values as its baseline, not an automatic
   rewind of authored scene transforms. Disabling the timer ends that run.
+  The timer snapshots distinct scenarios owned by its controller at
+  run start; editing the serialized scenario array applies on the next
+  run. A duplicate reference cannot multiply the catch-up budget, and
+  a disabled or differently bound timer cannot start the run.
 - Timeline numeric entries are signed authored coefficients multiplied
   by deltaSpeed once; they are no longer accumulated once per rendered
   frame or multiplied by their own value again. Existing authored
@@ -142,6 +153,33 @@ pwsh -NoProfile -File tools/check_vfx_cli.ps1 -UnityReferenceProject "path/to/ex
 The VFX checker runs only sequential, non-concurrent no-emit diagnostics
 of the VFX runtime, editor, and test assemblies. It does not import,
 build, install dependencies, run Unity, or execute NUnit tests.
+
+### Isolated consumer preflight
+
+Python 3.12+ and Git can prepare an isolated project without launching
+Unity. Use an existing compatible project's version, package manifest,
+and lockfile as **read-only version evidence**. The selected reference
+must have VFX Graph, URP, Test Framework, NUnit, physics and IMGUI
+dependencies declared at their resolved versions.
+
+```powershell
+python -B tools/prepare_consumer_cli.py --prepare "path/to/new/consumer-bundle" --reference-project "path/to/reference/project"
+python -B tools/prepare_consumer_cli.py --verify "path/to/new/consumer-bundle" --reference-project "path/to/reference/project"
+python -B -m unittest discover -s tools -p 'test_prepare_consumer_cli.py' -q
+```
+
+The bundle contains a committed package snapshot under
+`package/com.salmeun.vfx`, a minimal `project` with a relative local
+package dependency and testables, and `preflight.json` recording the
+commit, fingerprints and observed reference dependency closure.
+The destination must be new and separate from both repositories.
+Existing projects, Library caches and licensed assets are not copied.
+No Unity lockfile is fabricated. The verifier rejects changed or
+unexpected files/directories (including an imported Library) before
+descending into them. This is intentionally a **pre-import** check,
+not proof of dependency resolution, configured URP rendering or VFX
+execution. The consumer has no authored scene or graph; those and
+actual NUnit execution remain the next authorized runtime gate.
 
 ## Project Structure
 

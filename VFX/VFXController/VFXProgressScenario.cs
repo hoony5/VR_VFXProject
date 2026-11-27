@@ -38,7 +38,8 @@ namespace Salmeun.VFX
                 return false;
             }
             if (!isActiveAndEnabled || vfxTraits == null || !vfxTraits.isActiveAndEnabled ||
-                vfxTraits.controller == null || currentIndex + 1 >= dueCount) return false;
+                vfxTraits.controller == null || !vfxTraits.controller.isActiveAndEnabled ||
+                currentIndex + 1 >= dueCount) return false;
             currentIndex++;
             isEnd = currentIndex == count - 1;
             isStart = !isEnd;

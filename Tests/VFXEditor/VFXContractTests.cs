@@ -16,6 +16,165 @@ namespace Salmeun.VFX.Tests
             target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
 
         [Test]
+        public void TimerSnapshotsUniqueOwnedScenariosAndKeepsCatchUpBound()
+        {
+            var host = new GameObject("timer run");
+            var foreign = new GameObject("foreign run");
+            try
+            {
+                var model = host.AddComponent<VFXModel>();
+                var controller = host.AddComponent<VFXController>();
+                Set(controller, "model", model);
+                var timer = host.AddComponent<VFXTimer>();
+                Set(timer, "vfxController", controller);
+                var traits = host.AddComponent<VFXFireTraits>();
+                traits.controller = controller;
+                var first = host.AddComponent<VFXProgressScenario>();
+                first.vfxTraits = traits;
+                var late = host.AddComponent<VFXProgressScenario>();
+                late.vfxTraits = traits;
+                var otherTraits = foreign.AddComponent<VFXFireTraits>();
+                otherTraits.controller = foreign.AddComponent<VFXController>();
+                var other = foreign.AddComponent<VFXProgressScenario>();
+                other.vfxTraits = otherTraits;
+                other.currentIndex = 7;
+                var table = new VFXTimeTable { todoArray = new VFXTimeTableItem[80] };
+                for (var i = 0; i < table.todoArray.Length; i++)
+                {
+                    table.todoArray[i] = new VFXTimeTableItem { thresholdSeconds = i };
+                    first.progressItems.Add(new VFXProgressItem());
+                    late.progressItems.Add(new VFXProgressItem());
+                }
+                Set(timer, "_vfxTimeTable", table);
+                Set(timer, "_vfxProgressScenarios", new[] { first, first, other });
+                var begin = typeof(VFXTimer).GetMethod("BeginRun", BindingFlags.Instance | BindingFlags.NonPublic);
+                var advance = typeof(VFXTimer).GetMethod("AdvanceRun", BindingFlags.Instance | BindingFlags.NonPublic);
+                var end = typeof(VFXTimer).GetMethod("EndRun", BindingFlags.Instance | BindingFlags.NonPublic,
+                    null, new[] { typeof(VFXController) }, null);
+                model.isPlaying = true;
+                Assert.IsTrue((bool)begin.Invoke(timer, new object[] { controller, 0 }));
+                Assert.AreEqual(7, other.currentIndex, "unowned scenario must not be reset");
+                Set(timer, "_vfxProgressScenarios", new[] { late });
+                advance.Invoke(timer, new object[] { 120 });
+                Assert.AreEqual(63, first.currentIndex, "duplicate entry cannot bypass the catch-up bound");
+                Assert.IsTrue(first.isStart);
+                Assert.AreEqual(-1, late.currentIndex, "edited array applies only to next run");
+                end.Invoke(timer, new object[] { otherTraits.controller });
+                Assert.IsTrue(first.isStart, "foreign controller cannot end the owned run");
+                end.Invoke(timer, new object[] { controller });
+                Assert.IsFalse(first.isStart, "end stops the captured scenario, not the edited array");
+                Assert.IsTrue((bool)begin.Invoke(timer, new object[] { controller, 0 }));
+                advance.Invoke(timer, new object[] { 120 });
+                advance.Invoke(timer, new object[] { 120 });
+                Assert.AreEqual(79, late.currentIndex);
+                Assert.IsTrue(late.isEnd);
+                timer.enabled = false;
+                Assert.IsFalse((bool)begin.Invoke(timer, new object[] { controller, 0 }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(foreign);
+            }
+        }
+
+        [Test]
+        public void PrefabRoundTripRetainsManagedReferencesAndLegacyMode()
+        {
+            var folderName = "__SalmeunVfxTests_" + Guid.NewGuid().ToString("N");
+            var folder = "Assets/" + folderName;
+            var path = folder + "/Bindings.prefab";
+            var host = new GameObject("serialized binding fixture");
+            GameObject instance = null;
+            try
+            {
+                Assert.IsFalse(AssetDatabase.IsValidFolder(folder));
+                Assert.IsNotEmpty(AssetDatabase.CreateFolder("Assets", folderName));
+                var values = host.AddComponent<VFXValueContainer>();
+                var interactions = host.AddComponent<VFXInteractValueContainer>();
+                var nozzle = host.AddComponent<VFXNozzleProxy>();
+                var effect = host.AddComponent<UnityEngine.VFX.VisualEffect>();
+                var traits = host.AddComponent<VFXFireTraits>();
+                traits.valueInfo = values;
+                traits.localVFX = effect;
+                interactions.vfx = effect;
+                nozzle.damageMode = VFXDamageMode.PerSample;
+                nozzle.damage = 2.5f;
+                values.propertyValues = new VFXValueInfo[]
+                {
+                    new VFXFloatInfo("Power", 3f) { displayName = "Retained label" },
+                    new VFXIntInfo("Count", 7),
+                    new VFXStringInfo("StartEvent") { displayName = "event-alias" }
+                };
+                var item = VFXPropertySchema.CreateInteraction("Power", typeof(float));
+                ((VFXFloat)item.vfxValue).value = -2f;
+                item.deltaSpeed = 0.5f;
+                item.displayName = "Custom interaction";
+                interactions.interactItems.Add(item);
+                Assert.IsNotNull(PrefabUtility.SaveAsPrefabAsset(host, path));
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                var saved = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(saved);
+                instance = (GameObject)PrefabUtility.InstantiatePrefab(saved);
+                var loaded = instance.GetComponent<VFXValueContainer>();
+                Assert.IsTrue(loaded.RebuildIndex());
+                Assert.IsTrue(loaded.TryGetFloat("Power", out var scalar));
+                Assert.AreEqual(3f, scalar.Value);
+                Assert.AreEqual("Retained label", scalar.displayName);
+                Assert.IsTrue(loaded.TryGetInt("Count", out var integer));
+                Assert.AreEqual(7, integer.Value);
+                Assert.IsTrue(loaded.TryGetString("event-alias", out _));
+                var loadedInteractions = instance.GetComponent<VFXInteractValueContainer>();
+                var loadedItem = loadedInteractions.interactItems[0];
+                Assert.IsTrue(loadedItem.HasValidBinding);
+                Assert.AreEqual("Power", loadedItem.BindingName);
+                Assert.AreEqual(-2f, ((VFXFloat)loadedItem.vfxValue).value);
+                Assert.AreEqual(0.5f, loadedItem.deltaSpeed);
+                Assert.AreEqual("Custom interaction", loadedItem.displayName);
+                Assert.AreSame(instance.GetComponent<UnityEngine.VFX.VisualEffect>(), loadedInteractions.vfx);
+                Assert.AreSame(loaded, instance.GetComponent<VFXFireTraits>().valueInfo);
+                Assert.AreEqual(VFXDamageMode.PerSample, instance.GetComponent<VFXNozzleProxy>().damageMode);
+                Assert.AreEqual(2.5f, instance.GetComponent<VFXNozzleProxy>().damage);
+            }
+            finally
+            {
+                if (instance != null) Object.DestroyImmediate(instance);
+                Object.DestroyImmediate(host);
+                if (AssetDatabase.IsValidFolder(folder)) AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
+        [Test]
+        public void UndoRedoRetainsTypedManagedReferenceIdentity()
+        {
+            var host = new GameObject("undo binding fixture");
+            var container = host.AddComponent<VFXValueContainer>();
+            try
+            {
+                container.propertyValues = new VFXValueInfo[] { new VFXFloatInfo("Power", 3f) };
+                Undo.IncrementCurrentGroup();
+                Undo.RecordObject(container, "Edit VFX binding fixture");
+                container.propertyValues[0].displayName = "Edited label";
+                Undo.FlushUndoRecordObjects();
+                Undo.PerformUndo();
+                Assert.IsTrue(container.RebuildIndex());
+                Assert.IsTrue(container.TryGetFloat("Power", out var value));
+                Assert.AreEqual("Power", value.displayName);
+                Assert.AreEqual(3f, value.Value);
+                Undo.PerformRedo();
+                Assert.IsTrue(container.RebuildIndex());
+                Assert.IsTrue(container.TryGetFloat("Power", out value));
+                Assert.AreEqual("Edited label", value.displayName);
+                Assert.AreEqual(3f, value.Value);
+            }
+            finally
+            {
+                Undo.ClearUndo(container);
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
         public void MigrationPlanRetainsReferencesLabelsAndAliases()
         {
             var old = new VFXFloatInfo("Power", 5f) { displayName = "Authored label" };

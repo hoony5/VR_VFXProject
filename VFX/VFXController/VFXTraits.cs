@@ -13,6 +13,7 @@ namespace Salmeun.VFX
         [SerializeField] protected VFXInteractValueContainer interactValueContainer;
 
         protected bool IsReset;
+        internal VFXController PlaybackController { get; set; }
         private sealed class Contact
         {
             internal readonly HashSet<VFXColliderProxy> Owners = new();
@@ -29,7 +30,12 @@ namespace Salmeun.VFX
         public void StartPlay() { if (controller != null) controller.StartPlay(this); }
 
         [ContextMenu("Stop VFX")]
-        public void StopPlay() { if (controller != null) controller.StopPlay(this); }
+        public void StopPlay()
+        {
+            // A serialized controller field can change while playback is
+            // active. Teardown must still address the captured owner.
+            if (PlaybackController != null) PlaybackController.StopPlay(this);
+        }
 
         public virtual void ResetValue(bool setActive) => IsReset = setActive;
 

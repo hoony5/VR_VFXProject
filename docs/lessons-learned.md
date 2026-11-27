@@ -87,3 +87,34 @@
   shared target, and reserve execution/performance conclusions for
   actual isolated consumer tests.
 - Rollback: F:/Git/_snapshots/VR_VFXProject-20261127-vfx-authoring-rate.
+
+## 2026-11-27 — captured playback/run ownership and consumer preflight
+
+- Symptoms: stopping a trait used its current mutable effect/controller
+  references rather than its started playback; controller disable
+  stopped only the main effect. Duplicate scenario registrations could
+  multiply the catch-up allowance. Editing the scenario array during
+  playback redirected both advancement and stop cleanup.
+- Cause: mutable authoring configuration substituted for runtime
+  ownership; the previous run did not retain its scenario set.
+- Resolution: controller-local captured playback registry, trait owner
+  reference, captured timer and unique owned scenario snapshot.
+  Disabled or foreign timers cannot start/end another run. Preserve
+  explicit restart and no automatic graph baseline rewind.
+- Consumer readiness: copy only committed package paths, validate
+  complete source metadata and assembly declarations, pin compatible
+  observed reference versions, prepare a separate project and record
+  exact hashes. Reject changed files, private dependencies and
+  unexpected directories; never overwrite or copy Library.
+- Actual verification: 7/7 standard-library Python preflight cases and
+  50 scoped C# source diagnostics passed; 58 package sources, five
+  assembly definitions and 75 unique GUIDs checked. Three new NUnit
+  tests authored but not executed.
+- Caution: a prepared consumer is not an imported project or resolved
+  package graph; playback ownership is controller-local, and the
+  prefab/Undo and actual rendering behavior require execution. Do not
+  fabricate Unity-generated settings or claim runtime parity.
+- Prevention: capture execution identity separately from editor fields,
+  bound work per distinct scenario, stage a revision-pinned source-only
+  consumer and reserve expensive verification for its runtime gate.
+- Rollback: F:/Git/_snapshots/VR_VFXProject-20261127-consumer-readiness.

@@ -88,17 +88,48 @@ source package 58 C# sources / 5 asmdefs / 75 GUIDs. No actual graph
 migration, Undo playback, prefab import, physics, or performance
 measurement. Existing private template and its metadata are read-only.
 
+## Consumer readiness batch (after 823c0a3)
+
+- Track actual effects started by each controller, reject duplicate
+  effect ownership inside that controller, and stop captured effects
+  on explicit stop or controller disable (including secondary effects).
+  Traits stop through their captured playback controller. External
+  playback and other controllers' registries are outside this ownership.
+  Explicit restart is required after disable; no automatic replay.
+- Timer captures distinct controller-owned scenarios at run start.
+  Duplicate array entries cannot exceed the per-scenario 64-step
+  catch-up bound, foreign controllers cannot terminate the run, and
+  later serialized array changes do not redirect cleanup. Inactive or
+  differently bound timers refuse to start.
+- Three additional NUnit cases: deterministic timer ownership/catch-up,
+  prefab managed-reference round trip including legacy nozzle mode,
+  and Undo/Redo typed binding round trip. Authored, not executed.
+- Package checker now also requires directory metadata and exact
+  editor/test assembly dependency contracts.
+- Source-only consumer generator creates a separate bundle from a Git
+  commit, a compatible reference project's version and public package
+  metadata, and a relative local package dependency. The reference's
+  dependency closure is evidence, not a newly resolved lockfile.
+  Fingerprint verification rejects modified payloads, path escapes,
+  private dependencies, existing destinations and unexpected trees
+  without scanning a Library cache.
+
+Actual CLI checks: 7/7 Python consumer preflight tests passed. Scoped
+Roslyn diagnostics passed for 47 VFX runtime, 2 editor and 1 test
+sources; package check passed for 58 C# sources / 5 asmdefs / 75 GUIDs.
+The coroutine assembly was unchanged and was not re-diagnosed in this
+batch. Total authored NUnit cases: 34 (not executed).
+The consumer contains no configured URP pipeline asset or VFX graph.
+
 ## Next priority
 
-1. Isolated consumer import of com.salmeun.vfx, managed-reference
-   serialization/Undo round-trip, NUnit and actual VFX/physics tests
-   after execution is authorized. No further blind refactoring is a
-   substitute for this gate.
-2. Inspect remaining runtime behavior against concrete consumer data:
-   lifecycle restart, scenario baseline/seek, visual output and actual
-   allocations. The rate integration is discrete around scale
-   thresholds; tune existing PerSample content explicitly, not by
-   silently replacing it. Do not import private training rules or assets.
+The isolated source-only consumer is the handoff for actual Unity
+validation. Open/import that consumer only when execution is authorized,
+resolve packages, configure the render pipeline and original VFX graph,
+run NUnit (including prefab/Undo round trips), and inspect playback,
+physics, allocations and device rendering. No build or import is needed
+for further preflight checks. Do not treat static source diagnostics as
+runtime proof or silently retune existing PerSample data.
 
 No standalone Unity project or runtime performance evidence exists in
 this checkout. The previously reviewed private VR template remains
@@ -107,4 +138,5 @@ frozen. No editor, build, full-repository diagnostics or push performed.
 Local rollback checkpoints:
 F:/Git/_snapshots/VR_VFXProject-20261127-coroutine and
 F:/Git/_snapshots/VR_VFXProject-20261127-vfx-contract and
-F:/Git/_snapshots/VR_VFXProject-20261127-vfx-authoring-rate.
+F:/Git/_snapshots/VR_VFXProject-20261127-vfx-authoring-rate and
+F:/Git/_snapshots/VR_VFXProject-20261127-consumer-readiness.

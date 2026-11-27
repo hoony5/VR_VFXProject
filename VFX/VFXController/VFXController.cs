@@ -17,6 +17,9 @@ namespace Salmeun.VFX
         private readonly List<VFXExposedProperty> _vfxExposedPropertyList = new();
         private readonly VFXControllerInitializer _initializer = new();
         private VFXTraits _mainTraits;
+        private VFXTimer _runTimer;
+        private readonly Dictionary<VFXTraits, VisualEffect> _playingEffects = new();
+        private readonly Dictionary<VisualEffect, VFXTraits> _effectOwners = new();
         private readonly HashSet<VFXColliderEvent> _contactHosts = new();
 
         public void MigrateVFXPropertiesDatas(VFXValueContainer valueInfo)
@@ -32,50 +35,66 @@ namespace Salmeun.VFX
             => _initializer.TryMigrateVFXPropertiesData(effect, _vfxExposedPropertyList, valueInfo, out reason);
 
         public bool IsPlaying() => model != null && model.isPlaying;
+        public int PlayingEffectCount => _playingEffects.Count;
+
+        public bool OwnsPlayback(VFXTraits traits) =>
+            traits != null && _playingEffects.TryGetValue(traits, out var effect) && effect != null;
 
         public void StartPlay(VFXTraits traits)
         {
             if (!isActiveAndEnabled || traits == null || !traits.isActiveAndEnabled ||
-                traits.localVFX == null || traits.localVFX.visualEffectAsset == null || model == null) return;
+                traits.controller != this || traits.localVFX == null ||
+                traits.localVFX.visualEffectAsset == null || model == null ||
+                traits.PlaybackController != null || _playingEffects.ContainsKey(traits) ||
+                _effectOwners.ContainsKey(traits.localVFX)) return;
             if (traits.isMainVFX && IsPlaying()) return;
+            var effect = traits.localVFX;
             if (traits.valueInfo != null &&
-                !_initializer.TrySaveStartVFXValues(traits.localVFX, traits.valueInfo)) return;
-            traits.localVFX.Play();
+                !_initializer.TrySaveStartVFXValues(effect, traits.valueInfo)) return;
+            _playingEffects.Add(traits, effect);
+            _effectOwners.Add(effect, traits);
+            traits.PlaybackController = this;
+            effect.Play();
 
             if (traits.isMainVFX)
             {
                 _mainTraits = traits;
                 model.isPlaying = true;
                 model.StartTimer();
-                if (timer != null)
+                if (timer != null && timer.BeginRun(this, 0))
                 {
-                    timer.BeginRun(0);
-                    timer.onStartVFX?.Invoke(0);
+                    _runTimer = timer;
+                    _runTimer.onStartVFX?.Invoke(0);
                 }
             }
         }
 
         public void StopPlay(VFXTraits traits)
         {
-            if (traits == null) return;
-            if (traits.localVFX != null) traits.localVFX.Stop();
-            if (_mainTraits == traits) StopMain();
+            if (ReferenceEquals(traits, null) || !_playingEffects.TryGetValue(traits, out var effect)) return;
+            _playingEffects.Remove(traits);
+            _effectOwners.Remove(effect);
+            if (traits != null && traits.PlaybackController == this) traits.PlaybackController = null;
+            if (effect != null) effect.Stop();
+            if (ReferenceEquals(_mainTraits, traits)) StopMain();
         }
 
         private void StopMain()
         {
             var elapsed = VFXModel.WholeSeconds(GetProgressTime());
             var wasPlaying = IsPlaying();
+            var runTimer = _runTimer;
+            _runTimer = null;
             _mainTraits = null;
             if (model != null)
             {
                 model.isPlaying = false;
                 model.StopTimer();
             }
-            if (timer != null)
+            if (runTimer != null)
             {
-                timer.EndRun();
-                if (wasPlaying) timer.onStopVFX?.Invoke(elapsed);
+                runTimer.EndRun(this);
+                if (wasPlaying) runTimer.onStopVFX?.Invoke(elapsed);
             }
         }
 
@@ -86,7 +105,15 @@ namespace Salmeun.VFX
                 _contactHosts.Clear();
                 SetContactFlags(false, false, true);
             }
-            if (_mainTraits != null && _mainTraits.localVFX != null) _mainTraits.localVFX.Stop();
+            // Stop the captured effect, not a subsequently edited traits
+            // field. Secondary effects have their own playback ownership.
+            foreach (var pair in _playingEffects)
+            {
+                if (pair.Key != null && pair.Key.PlaybackController == this) pair.Key.PlaybackController = null;
+                if (pair.Value != null) pair.Value.Stop();
+            }
+            _playingEffects.Clear();
+            _effectOwners.Clear();
             StopMain();
         }
 
