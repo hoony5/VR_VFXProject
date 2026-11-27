@@ -11,11 +11,45 @@ MonoBehaviour-independent coroutine system. Runs coroutines via a custom updater
 
 - **Pause / Stop / KeepGoing** control per-coroutine via `CustomCoroutineToken` (reference type — state shared between caller and runtime)
 - **Async bridging** — `yield return Task` support (`AwaitTask` flag)
-- **Nested coroutines** — recursive `IEnumerator` execution with per-coroutine frame-skip state
+- **Nested coroutines** — explicit iterator stack; a parent waits for its child by default
+- **Lifecycle** — exclusive tokens, deterministic completion/cancellation cleanup, bounded immediate steps, reusable per-scheduler state pool
 - **Custom yield instructions**
-  - `WaitSeconds` — `DateTime`-based real-time wait (unaffected by `Time.timeScale`), poolable via `Reuse()`
+  - `WaitSeconds` — monotonic `Stopwatch`-based real-time wait (unaffected by `Time.timeScale` or wall-clock changes), reusable via `Reuse()`
   - `WaitEvent` — predicate-based wait (`WaitUntil` / `WaitWhile`), allocation-free when reusing uncaptured predicates
 - **Update timing** — `Update`, `FixedUpdate`, `LateUpdate`, or all via `CustomCoroutineUpdater`
+
+Scheduler contract:
+
+- A tick means one scheduler update, not necessarily one rendered frame.
+  `null`, `WaitForEndOfFrame` and `WaitForFixedUpdate` suspend until
+  the next scheduler tick; the latter two do not select Unity's actual phases.
+- `KeepWaiting` also suspends on opaque yielded values. Other native
+  `YieldInstruction` waits are not silently consumed; use `WaitSeconds`,
+  custom yield instructions, or supported asynchronous operations.
+- `KeepGoing` preserves the legacy nonblocking parent intent: when
+  nested work suspends, it is disposed and the outer iterator continues.
+  It does not launch a background coroutine. The default waits normally.
+- `AwaitTask` waits for task completion and reports a fault/cancellation
+  through `CustomCoroutineToken.Failure`. The scheduler is main-thread only;
+  iterators and mutable wait instances are not shared between running routines.
+- `IsRunning` reports token attachment. Stop requests made within a tick
+  are finalized at its cleanup boundary. New work starts on the next tick.
+- The updater registers/drives schedulers; removing a scheduler is not
+  the same as cancelling its routines.
+
+### CLI validation
+
+This source library is not a standalone Unity project. With an existing
+Unity-generated test project and installed SDK, run:
+
+```powershell
+pwsh -NoProfile -File tools/check_coroutine_cli.ps1 -UnityReferenceProject "path/to/existing/TestAssembly.csproj"
+```
+
+The script checks only the coroutine assembly and its NUnit test source,
+uses non-concurrent Roslyn diagnostics against existing metadata, and
+does not start Unity, emit an assembly or execute the tests. Import
+`Tests/Editor` into a Unity test-enabled consumer to run the fixtures.
 
 ### VFX Controller (`Salmeun.VFX`)
 

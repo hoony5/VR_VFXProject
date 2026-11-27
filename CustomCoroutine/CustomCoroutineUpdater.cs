@@ -16,6 +16,8 @@ namespace Salmeun.Coroutine
         private const int DefaultCapacity = 32;
 
         private readonly List<CustomCoroutine> _coroutines = new(DefaultCapacity);
+        private readonly List<CustomCoroutine> _snapshot = new(DefaultCapacity);
+        private bool _ticking;
 
         [SerializeField] private UpdateTiming updateTiming;
         [SerializeField] private bool debugOn;
@@ -29,7 +31,7 @@ namespace Salmeun.Coroutine
 
         public void Add(CustomCoroutine coroutine)
         {
-            if (_coroutines.Contains(coroutine)) return;
+            if (coroutine == null || _coroutines.Contains(coroutine)) return;
             _coroutines.Add(coroutine);
         }
 
@@ -45,12 +47,22 @@ namespace Salmeun.Coroutine
 
         private void TickCoroutines()
         {
-            foreach (var c in _coroutines)
+            if (_ticking) return;
+            _ticking = true;
+            try
             {
-                c.Update();
-
-                if (debugOn)
-                    c.DebugBehavioursToken();
+                _snapshot.AddRange(_coroutines);
+                foreach (var c in _snapshot)
+                {
+                    if (!isActiveAndEnabled || !_coroutines.Contains(c)) continue;
+                    c.Update();
+                    if (debugOn) c.DebugBehavioursToken();
+                }
+            }
+            finally
+            {
+                _snapshot.Clear();
+                _ticking = false;
             }
         }
 

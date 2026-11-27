@@ -9,7 +9,6 @@ namespace Salmeun.Coroutine
         private Func<bool> _predicate;
         private bool _stay;
         private bool _useUntil;
-        private bool _useWhile;
 
         public WaitEvent()
         {
@@ -17,24 +16,24 @@ namespace Salmeun.Coroutine
 
         public WaitEvent(Func<bool> predicate)
         {
-            _predicate = predicate;
+            _predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
             _useUntil = true;
         }
 
         // 캡처 없는 static/메서드 그룹 predicate를 쓰면 무할당 재사용 가능
         public WaitEvent WaitWhile(Func<bool> predicate)
         {
+            _predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
             _useUntil = false;
-            _useWhile = true;
-            _predicate = predicate;
+            _stay = false;
             return this;
         }
 
         public WaitEvent WaitUntil(Func<bool> predicate)
         {
+            _predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
             _useUntil = true;
-            _useWhile = false;
-            _predicate = predicate;
+            _stay = false;
             return this;
         }
 
@@ -42,7 +41,6 @@ namespace Salmeun.Coroutine
         {
             _stay = false;
             _useUntil = false;
-            _useWhile = false;
             _predicate = null;
         }
 

@@ -1,3 +1,5 @@
+using System;
+
 namespace Salmeun.Coroutine
 {
     public sealed class CustomCoroutineToken
@@ -8,6 +10,9 @@ namespace Salmeun.Coroutine
         public bool AwaitTask { get; set; }
 
         internal int BehaviourIndex { get; set; } = -1;
+        internal CustomCoroutineInternal Entry { get; set; }
+        public bool IsRunning => Entry != null;
+        public Exception Failure { get; internal set; }
 
         public void Reset()
         {
@@ -15,6 +20,7 @@ namespace Salmeun.Coroutine
             Stop = false;
             KeepGoing = false;
             AwaitTask = false;
+            Failure = null;
         }
     }
 }
