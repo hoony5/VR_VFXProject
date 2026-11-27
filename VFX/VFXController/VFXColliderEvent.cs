@@ -13,31 +13,47 @@ namespace Salmeun.VFX
         public UnityEvent<VFXInteractor> triggerExitEvent;
         public bool sleepOn;
         private readonly HashSet<VFXColliderProxy> _active = new();
+        private VFXController _contactController;
+
+        private void SyncController()
+        {
+            if (_contactController == vfxController) return;
+            if (_contactController != null) _contactController.ContactHostExited(this);
+            _contactController = vfxController;
+        }
 
         internal void ContactEntered(VFXColliderProxy proxy)
         {
-            if (_active.Add(proxy) && _active.Count == 1) RecognizeHitEnter();
-            else RecognizeHitStay();
+            _active.Add(proxy);
+            SyncController();
+            if (_contactController != null) _contactController.ContactHostEntered(this);
         }
 
         internal void ContactStayed(VFXColliderProxy proxy)
         {
-            if (_active.Add(proxy) && _active.Count == 1) RecognizeHitEnter();
-            else RecognizeHitStay();
+            _active.Add(proxy);
+            SyncController();
+            if (_contactController != null) _contactController.ContactHostStayed(this);
         }
 
         internal void ContactExited(VFXColliderProxy proxy)
         {
             if (!_active.Remove(proxy)) return;
-            if (_active.Count == 0) RecognizeHitExit();
-            else RecognizeHitStay();
+            if (_active.Count == 0)
+            {
+                if (_contactController != null) _contactController.ContactHostExited(this);
+                _contactController = null;
+                return;
+            }
+            SyncController();
+            if (_contactController != null) _contactController.ContactHostStayed(this);
         }
 
         private void OnDisable()
         {
-            if (_active.Count == 0) return;
             _active.Clear();
-            RecognizeHitExit();
+            if (_contactController != null) _contactController.ContactHostExited(this);
+            _contactController = null;
         }
 
         public void RecognizeHitEnter()

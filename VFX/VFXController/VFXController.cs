@@ -17,6 +17,7 @@ namespace Salmeun.VFX
         private readonly List<VFXExposedProperty> _vfxExposedPropertyList = new();
         private readonly VFXControllerInitializer _initializer = new();
         private VFXTraits _mainTraits;
+        private readonly HashSet<VFXColliderEvent> _contactHosts = new();
 
         public void MigrateVFXPropertiesDatas(VFXValueContainer valueInfo)
             => MigrateVFXPropertiesDatas(vfx, valueInfo);
@@ -26,6 +27,9 @@ namespace Salmeun.VFX
             _vfxExposedPropertyList.Clear();
             _initializer.MigrateVFXPropertiesData(effect, _vfxExposedPropertyList, valueInfo);
         }
+
+        public bool TryMigrateVFXPropertiesDatas(VisualEffect effect, VFXValueContainer valueInfo, out string reason)
+            => _initializer.TryMigrateVFXPropertiesData(effect, _vfxExposedPropertyList, valueInfo, out reason);
 
         public bool IsPlaying() => model != null && model.isPlaying;
 
@@ -77,6 +81,11 @@ namespace Salmeun.VFX
 
         private void OnDisable()
         {
+            if (_contactHosts.Count != 0)
+            {
+                _contactHosts.Clear();
+                SetContactFlags(false, false, true);
+            }
             if (_mainTraits != null && _mainTraits.localVFX != null) _mainTraits.localVFX.Stop();
             StopMain();
         }
@@ -86,6 +95,28 @@ namespace Salmeun.VFX
         public void SendToBrainHitStay(bool setActive) { if (model != null) model.isHitStay = setActive; }
 
         public void SendToBrainHitExit(bool setActive) { if (model != null) model.isHitExit = setActive; }
+
+        private void SetContactFlags(bool enter, bool stay, bool exit)
+        {
+            SendToBrainHitEnter(enter);
+            SendToBrainHitStay(stay);
+            SendToBrainHitExit(exit);
+        }
+
+        internal void ContactHostEntered(VFXColliderEvent host)
+        {
+            if (!isActiveAndEnabled || host == null) return;
+            var first = _contactHosts.Add(host) && _contactHosts.Count == 1;
+            SetContactFlags(first, true, false);
+        }
+
+        internal void ContactHostStayed(VFXColliderEvent host) => ContactHostEntered(host);
+
+        internal void ContactHostExited(VFXColliderEvent host)
+        {
+            if (!_contactHosts.Remove(host)) return;
+            SetContactFlags(false, _contactHosts.Count != 0, _contactHosts.Count == 0);
+        }
 
         public TimeSpan GetProgressTime() => model != null ? model.GetCurrentTime() : TimeSpan.Zero;
 
@@ -166,8 +197,11 @@ namespace Salmeun.VFX
         }
 
         public void AddTransformScale(Transform transform, Axis axis, Vector3 value)
+            => TryAddTransformScale(transform, axis, value);
+
+        public bool TryAddTransformScale(Transform transform, Axis axis, Vector3 value)
         {
-            if (transform == null) return;
+            if (transform == null || (uint)axis > (uint)Axis.XYZ) return false;
             var next = transform.localScale + (axis switch
             {
                 Axis.X => new Vector3(value.x, 0, 0),
@@ -179,8 +213,9 @@ namespace Salmeun.VFX
                 Axis.XYZ => value,
                 _ => throw new ArgumentOutOfRangeException(nameof(axis), axis, null)
             });
-            if (VFXValueBounds.Finite(next.x) && VFXValueBounds.Finite(next.y) && VFXValueBounds.Finite(next.z))
-                transform.localScale = next;
+            if (!VFXValueBounds.Finite(next.x) || !VFXValueBounds.Finite(next.y) || !VFXValueBounds.Finite(next.z)) return false;
+            transform.localScale = next;
+            return true;
         }
 
         public bool AddFloat(VisualEffect target, VFXValueContainer valueInfo, string property, float value)

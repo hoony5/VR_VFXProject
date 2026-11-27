@@ -5,6 +5,7 @@ using NUnit.Framework;
 using Salmeun.VFX.Fire;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEditor;
 using Object = UnityEngine.Object;
 
 namespace Salmeun.VFX.Tests
@@ -13,6 +14,197 @@ namespace Salmeun.VFX.Tests
     {
         private static void Set(object target, string name, object value) =>
             target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
+
+        [Test]
+        public void MigrationPlanRetainsReferencesLabelsAndAliases()
+        {
+            var old = new VFXFloatInfo("Power", 5f) { displayName = "Authored label" };
+            var alias = new VFXStringInfo("event-start") { displayName = "event-alias" };
+            var existing = new VFXValueInfo[] { old, alias };
+            var schema = new Dictionary<string, Type>
+            {
+                ["Power"] = typeof(float), ["Z"] = typeof(int), ["A"] = typeof(bool),
+                ["Unsupported"] = typeof(Texture2D)
+            };
+            Assert.IsTrue(VFXControllerInitializer.TryPlanBindings(schema, existing, out var plan, out var reason), reason);
+            Assert.AreEqual(4, plan.Length);
+            Assert.AreSame(old, plan[0]);
+            Assert.AreSame(alias, plan[1]);
+            Assert.AreEqual("Authored label", old.displayName);
+            Assert.AreEqual(5f, old.Value);
+            Assert.AreEqual("A", plan[2].PropertyName);
+            Assert.AreEqual("Z", plan[3].PropertyName);
+            Assert.AreEqual(2, existing.Length);
+        }
+
+        [Test]
+        public void MigrationBlocksRemovalTypeChangesAliasCollisionsAndDuplicates()
+        {
+            var old = new VFXFloatInfo("Power", 5f);
+            var alias = new VFXStringInfo("event-start") { displayName = "event-alias" };
+            var existing = new VFXValueInfo[] { old, alias };
+            var schema = new Dictionary<string, Type>();
+            Assert.IsFalse(VFXControllerInitializer.TryPlanBindings(schema, existing, out var plan, out _));
+            Assert.IsNull(plan);
+            schema["Power"] = typeof(int);
+            Assert.IsFalse(VFXControllerInitializer.TryPlanBindings(schema, existing, out _, out _));
+            schema["Power"] = typeof(float);
+            schema["event-alias"] = typeof(bool);
+            Assert.IsFalse(VFXControllerInitializer.TryPlanBindings(schema, existing, out _, out _));
+            schema.Remove("event-alias");
+            Assert.IsFalse(VFXControllerInitializer.TryPlanBindings(schema,
+                new VFXValueInfo[] { old, old }, out _, out _));
+            Assert.AreEqual(5f, old.Value);
+            Assert.AreEqual("event-alias", alias.PropertyName);
+        }
+
+        [Test]
+        public void AuthoringFactoryRejectsUnsupportedAndDuplicateBindings()
+        {
+            var items = new List<VFXInteractValue>();
+            Assert.IsNull(VFXPropertySchema.CreateInteraction("Color", typeof(Color)));
+            Assert.IsNull(VFXPropertySchema.CreateInteraction("Texture", typeof(Texture2D)));
+            var item = VFXPropertySchema.CreateInteraction("Power", typeof(float));
+            Assert.IsTrue(item.HasValidBinding);
+            item.vfxValue.displayName = "Custom display";
+            item.displayName = "Another label";
+            Assert.AreEqual("Power", item.BindingName);
+            Assert.IsTrue(VFXPropertySchema.TryAppendInteraction(items, item, out _));
+            Assert.IsFalse(VFXPropertySchema.TryAppendInteraction(items,
+                VFXPropertySchema.CreateInteraction("Power", typeof(float)), out _));
+            Assert.AreSame(item, items[0]);
+            Assert.AreEqual(1, items.Count);
+            item.propertyType = VFXPropertyType.Int;
+            Assert.IsFalse(item.HasValidBinding);
+        }
+
+        [Test]
+        public void SerializedManagedReferenceEditsRetainConcreteTypes()
+        {
+            var host = new GameObject("authored values");
+            try
+            {
+                var container = host.AddComponent<VFXValueContainer>();
+                var info = new VFXFloatInfo("Power", 3f) { displayName = "Power label" };
+                container.propertyValues = new VFXValueInfo[] { info };
+                var serialized = new SerializedObject(container);
+                var entry = serialized.FindProperty("propertyValues").GetArrayElementAtIndex(0);
+                Assert.IsTrue(entry.managedReferenceValue is VFXFloatInfo);
+                entry.FindPropertyRelative("displayName").stringValue = "Edited label";
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                Assert.IsTrue(container.RebuildIndex());
+                Assert.IsTrue(container.TryGetFloat("Power", out var actual));
+                Assert.AreEqual("Edited label", actual.displayName);
+                Assert.AreEqual(3f, actual.Value);
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void FractionalIntegerRateRetainsTotalAcrossSamplingFrequencies(int frequency)
+        {
+            foreach (var sign in new[] { -1, 1 })
+            {
+                var remainder = 0d;
+                var total = 0;
+                for (var i = 0; i < frequency; i++)
+                {
+                    Assert.IsTrue(VFXRateMath.TryQuantize(sign * 7d / frequency, remainder, out var whole, out var next));
+                    total += whole;
+                    remainder = next;
+                }
+                Assert.AreEqual(sign * 7, total);
+                Assert.That(remainder, Is.EqualTo(0d).Within(1e-8));
+            }
+            Assert.IsFalse(VFXRateMath.TryQuantize(double.NaN, 0d, out _, out _));
+            Assert.IsTrue(VFXRateMath.TryQuantize(double.MaxValue, 0d, out var saturated, out _));
+            Assert.AreEqual(int.MaxValue, saturated);
+        }
+
+        [Test]
+        public void ContinuousScaleUsesSignedScalarWithoutVectorMagnitudeBias()
+        {
+            var host = new GameObject("rate scale");
+            try
+            {
+                var traits = host.AddComponent<VFXFireTraits>();
+                traits.controller = host.AddComponent<VFXController>();
+                var item = new VFXInteractValue
+                {
+                    propertyType = VFXPropertyType.Vector3,
+                    vfxValue = new VFXVector3("Scale", new Vector3(2f, 4f, 8f)),
+                    axis = Axis.XY, isScale = true, vfxZone = host.transform, deltaSpeed = 1f
+                };
+                var remainder = 0d;
+                Assert.IsTrue(item.ApplyContinuous(traits, -0.25d, ref remainder));
+                Assert.AreEqual(new Vector3(0.5f, 0f, 1f), host.transform.localScale);
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void ContactOwnershipSpansSeparateEventHostsAndSamplesRateOnce()
+        {
+            var target = new GameObject("shared target");
+            var source = new GameObject("rate source");
+            var other = new GameObject("other source");
+            try
+            {
+                var model = target.AddComponent<VFXModel>();
+                var controller = target.AddComponent<VFXController>();
+                Set(controller, "model", model);
+                var traits = target.AddComponent<RecordingTraits>();
+                VFXColliderProxy Proxy(string name)
+                {
+                    var host = new GameObject(name);
+                    host.transform.SetParent(target.transform);
+                    var events = host.AddComponent<VFXColliderEvent>();
+                    Set(events, "vfxController", controller);
+                    var proxy = host.AddComponent<VFXColliderProxy>();
+                    Set(proxy, "_colliderEvent", events);
+                    Set(proxy, "_traits", traits);
+                    Set(proxy, "triggerReceiveType", TriggerReceiveType.Raycast);
+                    return proxy;
+                }
+                var a = Proxy("A");
+                var b = Proxy("B");
+                var ray = source.AddComponent<VFXRayCast>();
+                var interactor = source.AddComponent<RecordingRateInteractor>();
+                var otherRay = other.AddComponent<VFXRayCast>();
+                var otherInteractor = other.AddComponent<RecordingRateInteractor>();
+                var tick = typeof(VFXTraits).GetMethod("SampleContinuousContacts",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                a.RayEnter(ray);
+                b.RayEnter(ray);
+                b.RayEnter(otherRay);
+                a.RayStay(ray);
+                b.RayStay(ray);
+                tick.Invoke(traits, new object[] { 0.25f });
+                Assert.AreEqual(1, interactor.Samples);
+                Assert.AreEqual(0.25f, interactor.Elapsed);
+                Assert.AreEqual(1, otherInteractor.Samples);
+                Assert.IsTrue(traits.IsReceivedFloat(1f));
+                a.RayExit(ray);
+                Assert.IsTrue(model.isHitStay && !model.isHitExit);
+                Assert.IsTrue(traits.IsReceivedFloat(1f));
+                b.RayExit(ray);
+                tick.Invoke(traits, new object[] { 0.25f });
+                Assert.AreEqual(1, interactor.Samples);
+                Assert.AreEqual(2, otherInteractor.Samples);
+                Assert.IsTrue(traits.IsReceivedFloat(1f));
+                b.RayExit(otherRay);
+                Assert.IsFalse(traits.IsReceivedFloat(1f));
+                Assert.IsTrue(model.isHitExit && !model.isHitStay);
+            }
+            finally
+            {
+                Object.DestroyImmediate(target);
+                Object.DestroyImmediate(source);
+                Object.DestroyImmediate(other);
+            }
+        }
 
         [Test]
         public void ClockUsesTotalSecondsAndSaturates()
@@ -242,6 +434,21 @@ namespace Salmeun.VFX.Tests
                 Object.DestroyImmediate(sourceA);
                 Object.DestroyImmediate(sourceB);
             }
+        }
+    }
+
+    public sealed class RecordingTraits : VFXTraits { }
+
+    public sealed class RecordingRateInteractor : VFXInteractor
+    {
+        public int Samples;
+        public float Elapsed;
+        public override bool UsesContinuousRate => true;
+        public override void ApplyValueTo(VFXTraits traits) => Assert.Fail("Rate contact used the legacy path");
+        public override void ApplyValueTo(VFXTraits traits, float elapsedSeconds)
+        {
+            Samples++;
+            Elapsed += elapsedSeconds;
         }
     }
 }

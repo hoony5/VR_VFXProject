@@ -65,5 +65,5 @@ $editorFiles = @($files | Where-Object {$_.FullName -match '[\\/]Editor[\\/]'})
 $editorRefs = @($refs.GetEnumerator() | Where-Object Key -ne 'nunit.framework' | ForEach-Object Value)
 $null = Check-Sources 'VFXController.Editor' $editorFiles ($editorRefs + $runtime.ToMetadataReference())
 $tests = @(Get-ChildItem -LiteralPath (Join-Path $root 'Tests/VFXEditor') -File -Filter '*.cs')
-$null = Check-Sources 'VFXController.Tests' $tests ($runtimeRefs + $refs['nunit.framework'] + $runtime.ToMetadataReference())
+$null = Check-Sources 'VFXController.Tests' $tests ($editorRefs + $refs['nunit.framework'] + $runtime.ToMetadataReference())
 Write-Output 'No editor, build, assembly emission or test execution.'

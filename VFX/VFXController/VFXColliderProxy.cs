@@ -23,12 +23,36 @@ namespace Salmeun.VFX
         private readonly Dictionary<Component, VFXInteractor> _contacts = new();
         private readonly Dictionary<VFXInteractor, ContactState> _interactors = new();
         private readonly List<Component> _stale = new();
+        private VFXTraits _activeTraits;
+        private VFXColliderEvent _activeEvent;
+        private bool _clearing;
 
         public int ContactCount => _contacts.Count;
         public int InteractorCount => _interactors.Count;
-        private bool CanReceive => isActiveAndEnabled && _colliderEvent != null &&
+        private bool CanReceive => !_clearing && isActiveAndEnabled && _colliderEvent != null &&
             _colliderEvent.isActiveAndEnabled && !_colliderEvent.sleepOn &&
             _traits != null && _traits.isActiveAndEnabled;
+
+        internal bool HasLiveInteractor(VFXTraits traits, VFXInteractor interactor)
+        {
+            if (!CanReceive || _activeTraits != traits || _activeTraits != _traits ||
+                _activeEvent != _colliderEvent || interactor == null || !_interactors.ContainsKey(interactor))
+                return false;
+            // A collider can be disabled after Update but before the shared
+            // rate sample. At least one source must still be live.
+            foreach (var pair in _contacts)
+                if (pair.Value == interactor && pair.Key != null && pair.Key.gameObject.activeInHierarchy &&
+                    ((pair.Key is VFXRayCast ray && ray.isActiveAndEnabled && triggerReceiveType == TriggerReceiveType.Raycast) ||
+                     (pair.Key is Collider collider && collider.enabled && triggerReceiveType == TriggerReceiveType.NormalTrigger)))
+                    return true;
+            return false;
+        }
+
+        private void ReconcileBinding()
+        {
+            if (_contacts.Count != 0 && (_activeTraits != _traits || _activeEvent != _colliderEvent))
+                ClearContacts();
+        }
 
         private void FixedUpdate()
         {
@@ -57,6 +81,7 @@ namespace Salmeun.VFX
 
         private bool Enter(Component source)
         {
+            ReconcileBinding();
             if (!TryResolve(source, out var interactor)) return false;
             if (_contacts.TryGetValue(source, out var previous))
             {
@@ -66,6 +91,7 @@ namespace Salmeun.VFX
                 if (_contacts.ContainsKey(source)) return _contacts[source] == interactor;
             }
             var first = _contacts.Count == 0;
+            if (first) { _activeTraits = _traits; _activeEvent = _colliderEvent; }
             _contacts.Add(source, interactor);
             var known = _interactors.TryGetValue(interactor, out var state);
             if (!known) state = new ContactState { LastFrame = -1 };
@@ -73,12 +99,13 @@ namespace Salmeun.VFX
             _interactors[interactor] = state;
             if (first)
             {
-                _traits.ResetValue(false);
-                _colliderEvent.ContactEntered(this);
+                _activeEvent.ContactEntered(this);
             }
-            if (!known && _contacts.ContainsKey(source) && _colliderEvent != null)
-                _colliderEvent.triggerEnterEvent?.Invoke(interactor);
-            return CanReceive && source != null && _contacts.ContainsKey(source);
+            if (!known && _contacts.ContainsKey(source) && _activeTraits != null)
+                _activeTraits.AddContact(this, interactor);
+            if (!known && _contacts.ContainsKey(source) && _activeEvent != null)
+                _activeEvent.triggerEnterEvent?.Invoke(interactor);
+            return HasLiveInteractor(_traits, interactor) && source != null && _contacts.ContainsKey(source);
         }
 
         private bool Stay(Component source, bool throttle)
@@ -91,11 +118,11 @@ namespace Salmeun.VFX
             state.LastFrame = Time.frameCount;
             if (throttle) state.NextTriggerTime = Time.time + StayThrottleInterval;
             _interactors[interactor] = state;
-            _colliderEvent.ContactStayed(this);
-            interactor.ApplyValueTo(_traits);
-            if (CanReceive && source != null && _contacts.ContainsKey(source) && interactor != null)
-                _colliderEvent.triggerStayEvent?.Invoke(interactor);
-            return CanReceive && source != null && _contacts.ContainsKey(source);
+            _activeEvent.ContactStayed(this);
+            _activeTraits.ApplyLegacySample(interactor);
+            if (HasLiveInteractor(_traits, interactor) && source != null && _contacts.ContainsKey(source))
+                _activeEvent.triggerStayEvent?.Invoke(interactor);
+            return HasLiveInteractor(_traits, interactor) && source != null && _contacts.ContainsKey(source);
         }
 
         private void Exit(Component source)
@@ -103,6 +130,8 @@ namespace Salmeun.VFX
             // Destroyed Unity objects are still valid managed dictionary keys.
             if (ReferenceEquals(source, null) || !_contacts.TryGetValue(source, out var interactor)) return;
             _contacts.Remove(source);
+            var traits = _activeTraits;
+            var events = _activeEvent;
             var lastForInteractor = false;
             if (_interactors.TryGetValue(interactor, out var state))
             {
@@ -115,11 +144,12 @@ namespace Salmeun.VFX
             }
             if (_contacts.Count == 0)
             {
-                if (_traits != null) _traits.ResetValue(true);
-                if (_colliderEvent != null) _colliderEvent.ContactExited(this);
+                _activeTraits = null;
+                _activeEvent = null;
+                if (events != null) events.ContactExited(this);
             }
-            if (lastForInteractor && _colliderEvent != null)
-                _colliderEvent.triggerExitEvent?.Invoke(interactor);
+            if (lastForInteractor && traits != null) traits.RemoveContact(this, interactor);
+            if (lastForInteractor && events != null) events.triggerExitEvent?.Invoke(interactor);
         }
 
         internal bool TryRayEnter(VFXRayCast rayCast) => Enter(rayCast);
@@ -134,6 +164,7 @@ namespace Salmeun.VFX
 
         private void Update()
         {
+            ReconcileBinding();
             if (_contacts.Count == 0) return;
             _stale.Clear();
             foreach (var entry in _contacts)
@@ -150,17 +181,25 @@ namespace Salmeun.VFX
             }
         }
 
-        private void OnDisable()
+        private void OnDisable() => ClearContacts();
+
+        private void ClearContacts()
         {
-            _stale.Clear();
-            foreach (var source in _contacts.Keys) _stale.Add(source);
-            while (_stale.Count > 0)
+            if (_clearing) return;
+            _clearing = true;
+            try
             {
-                var index = _stale.Count - 1;
-                var source = _stale[index];
-                _stale.RemoveAt(index);
-                Exit(source);
+                _stale.Clear();
+                foreach (var source in _contacts.Keys) _stale.Add(source);
+                while (_stale.Count > 0)
+                {
+                    var index = _stale.Count - 1;
+                    var source = _stale[index];
+                    _stale.RemoveAt(index);
+                    Exit(source);
+                }
             }
+            finally { _clearing = false; }
         }
     }
 }

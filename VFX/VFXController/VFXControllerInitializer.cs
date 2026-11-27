@@ -8,70 +8,94 @@ namespace Salmeun.VFX
 {
     public sealed class VFXControllerInitializer
     {
-        private readonly List<VFXValueInfo> _tempValueContainer = new();
-
         public void MigrateVFXPropertiesData(VisualEffect vfx, List<VFXExposedProperty> vfxExposedPropertyList,
             VFXValueContainer valueInfo)
         {
-            if (vfx == null || vfx.visualEffectAsset == null || valueInfo == null ||
-                vfxExposedPropertyList == null || !valueInfo.MatchesTarget(vfx) || !valueInfo.RebuildIndex()) return;
-
-            vfxExposedPropertyList.Clear();
-            _tempValueContainer.Clear();
-            vfx.visualEffectAsset.GetExposedProperties(vfxExposedPropertyList);
-
-            if (vfxExposedPropertyList.Count == 0)
-            {
-                Debug.LogError("There are no VFX Properties");
-                return;
-            }
-
-            for (var i = 0; i < vfxExposedPropertyList.Count; i++)
-            {
-                var current = vfxExposedPropertyList[i];
-                var vfxValue = CreateValueInfo(current);
-
-                if (vfxValue is null) continue;
-
-                if (valueInfo.TryGetBinding(current.name, out var existing) &&
-                    existing.GetPropertyType() == vfxValue.GetPropertyType())
-                    vfxValue = existing;
-                vfxValue.displayName = current.name;
-                _tempValueContainer.Add(vfxValue);
-            }
-            // Event aliases are authored data, not exposed graph properties.
-            foreach (var existing in valueInfo.propertyValues ?? Array.Empty<VFXValueInfo>())
-            {
-                if (existing is not VFXStringInfo) continue;
-                if (!_tempValueContainer.Exists(value => value.PropertyName == existing.PropertyName))
-                    _tempValueContainer.Add(existing);
-            }
-            if (!valueInfo.ReplaceProperties(_tempValueContainer.ToArray()))
-                Debug.LogError("Duplicate or invalid VFX property bindings", valueInfo);
+            if (!TryMigrateVFXPropertiesData(vfx, vfxExposedPropertyList, valueInfo, out var reason))
+                Debug.LogWarning(reason, valueInfo);
         }
 
-        private static VFXValueInfo CreateValueInfo(VFXExposedProperty property)
+        public bool TryMigrateVFXPropertiesData(VisualEffect effect, List<VFXExposedProperty> exposed,
+            VFXValueContainer container, out string reason)
         {
-            ExposedProperty exposedProperty = property.name;
+            if (!TryPlanMigration(effect, exposed, container, out var plan, out reason)) return false;
+            if (container.ReplaceProperties(plan)) return true;
+            reason = "Invalid or duplicate VFX bindings. Original array retained.";
+            return false;
+        }
 
-            if (property.type == typeof(int))
-                return new VFXIntInfo(exposedProperty, 0);
-            if (property.type == typeof(float))
-                return new VFXFloatInfo(exposedProperty, 0);
-            if (property.type == typeof(string))
-                return new VFXStringInfo(exposedProperty);
-            if (property.type == typeof(bool))
-                return new VFXBoolInfo(exposedProperty, false);
-            if (property.type == typeof(Vector2))
-                return new VFXVector2Info(exposedProperty, Vector2.zero);
-            if (property.type == typeof(Vector3))
-                return new VFXVector3Info(exposedProperty, Vector3.zero);
-            if (property.type == typeof(AnimationCurve))
-                return new VFXCurveInfo(exposedProperty, null);
-            if (property.type == typeof(Gradient))
-                return new VFXGradientInfo(exposedProperty, null);
+        public static bool TryPlanMigration(VisualEffect effect, List<VFXExposedProperty> exposed,
+            VFXValueContainer container, out VFXValueInfo[] plan, out string reason)
+        {
+            plan = null;
+            reason = "Choose a graph and its own value container.";
+            if (effect == null || effect.visualEffectAsset == null || exposed == null ||
+                container == null || !container.MatchesTarget(effect)) return false;
+            exposed.Clear();
+            effect.visualEffectAsset.GetExposedProperties(exposed);
+            var schema = new Dictionary<string, Type>(StringComparer.Ordinal);
+            foreach (var property in exposed)
+                if (string.IsNullOrWhiteSpace(property.name) || !schema.TryAdd(property.name, property.type))
+                {
+                    reason = "Graph exposes an empty or duplicate property name.";
+                    return false;
+                }
+            return TryPlanBindings(schema, container.propertyValues, out plan, out reason);
+        }
 
-            return null;
+        // Planning is non-mutating, including managed references and their
+        // authored display names, limits, start/end values and event aliases.
+        public static bool TryPlanBindings(IReadOnlyDictionary<string, Type> graph,
+            VFXValueInfo[] existing, out VFXValueInfo[] plan, out string reason)
+        {
+            plan = null;
+            reason = null;
+            if (graph == null) { reason = "No graph schema."; return false; }
+            var items = new List<VFXValueInfo>();
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var value in existing ?? Array.Empty<VFXValueInfo>())
+            {
+                var name = value?.PropertyName;
+                if (string.IsNullOrWhiteSpace(name) || !names.Add(name))
+                {
+                    reason = "Resolve missing or duplicate existing bindings before migration.";
+                    return false;
+                }
+                if (value is VFXStringInfo)
+                {
+                    if (graph.ContainsKey(name))
+                    {
+                        reason = "Event alias '" + name + "' collides with a graph property.";
+                        return false;
+                    }
+                }
+                else if (!graph.TryGetValue(name, out var type) ||
+                    VFXPropertySchema.KindOf(type) != value.GetPropertyType() ||
+                    VFXPropertySchema.KindOf(type) == VFXPropertyType.None)
+                {
+                    reason = "Existing binding '" + name + "' is removed or type-changed. Resolve it explicitly; nothing was deleted.";
+                    return false;
+                }
+                items.Add(value);
+            }
+            // Retain old ordering and object identity. New bindings append
+            // in stable ordinal order, irrespective of graph enumeration.
+            var newNames = new List<string>();
+            foreach (var pair in graph)
+            {
+                if (string.IsNullOrWhiteSpace(pair.Key))
+                {
+                    reason = "Graph exposes an empty property name.";
+                    return false;
+                }
+                if (!names.Contains(pair.Key) && VFXPropertySchema.KindOf(pair.Value) != VFXPropertyType.None)
+                    newNames.Add(pair.Key);
+            }
+            newNames.Sort(StringComparer.Ordinal);
+            foreach (var name in newNames)
+                items.Add(VFXPropertySchema.CreateInfo(name, VFXPropertySchema.KindOf(graph[name])));
+            plan = items.ToArray();
+            return true;
         }
 
         public void SaveStartVFXValues(VisualEffect vfx, VFXValueContainer valueInfo)
@@ -92,7 +116,7 @@ namespace Salmeun.VFX
                     return false;
                 }
             }
-            if (!valueInfo.TryBindTarget(vfx)) return false;
+            if (!valueInfo.TryBindBaseline(vfx)) return false;
             foreach (var info in values)
                 if (info != null) SetValueByType(vfx, info);
             return true;

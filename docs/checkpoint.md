@@ -54,20 +54,51 @@ and rechecked. Package CLI passes for 55 C# sources, five asmdefs and
 13 coroutine cases remain unexecuted. No coroutine source was edited in
 this batch. No private source or licensed assets copied.
 
+## Authoring and continuous interaction batch (after ab92ad4)
+
+- Shared property schema for cache migration and interaction authoring.
+  Migration plans retain all compatible objects/labels/order and append
+  new supported graph properties. Missing/type-changed bindings, invalid
+  names and event alias collisions block destructive migration. No source
+  graph or existing asset was edited.
+- Inspector selection refreshes on graph replacement and before adding;
+  unsupported properties are excluded; duplicate additions and ambiguous
+  scenario keys are refused. Serialized fields commit before actions;
+  Undo, dirty tracking and prefab modification recording are explicit.
+  Bulk removal requires confirmation.
+- Binding identity follows the actual exposed property (event aliases
+  remain names); validate wrapper/type/axis and retain graph identity
+  until an explicit baseline recapture. Inspector edits invalidate cache.
+- Explicit PerSecond mode integrates signed scalar numeric values using
+  scaled elapsed time; integer remainder is retained over a contact
+  session, and discrete outputs respond to scale/step transitions.
+  PerSample remains the serialized zero/default for existing content;
+  editor Reset defaults new nozzles to PerSecond.
+- Shared trait contact ownership and controller event-host aggregation
+  prevent one overlapping proxy from clearing another. Rate samples
+  are coalesced by active interactor and target; legacy per-frame samples
+  are also coalesced. Existing trigger callback throttle is retained.
+- Nine new VFX NUnit cases cover planning, duplicate protection,
+  managed-reference editor edits, rate quantization at three frequencies,
+  signed scale and multiple event-host contact ownership. They are
+  authored, not executed.
+
+CLI scope: VFX runtime 47 sources, editor 2 sources, test 1 source;
+source package 58 C# sources / 5 asmdefs / 75 GUIDs. No actual graph
+migration, Undo playback, prefab import, physics, or performance
+measurement. Existing private template and its metadata are read-only.
+
 ## Next priority
 
-1. Inspect editor authoring/migration UX and serialized data round-trip,
-   especially unsupported property types, undo/dirty tracking, duplicate
-   interaction entries and graph changes. Do not assume current editor
-   buttons prove migration compatibility.
-2. Separate continuous rates from discrete interaction events. Review
-   ray/trigger timing and fire traits (frame-rate dependence, configured
-   thresholds, event deduplication, aggregation across distinct event
-   hosts). Do not import private training-specific rules.
-3. Verify the local UPM package in an isolated consumer once Unity
-   execution is authorized, then run authored NUnit and real VFX tests.
-   The current source checks cannot establish visual, physics, runtime
-   allocation or CPU/GPU parity.
+1. Isolated consumer import of com.salmeun.vfx, managed-reference
+   serialization/Undo round-trip, NUnit and actual VFX/physics tests
+   after execution is authorized. No further blind refactoring is a
+   substitute for this gate.
+2. Inspect remaining runtime behavior against concrete consumer data:
+   lifecycle restart, scenario baseline/seek, visual output and actual
+   allocations. The rate integration is discrete around scale
+   thresholds; tune existing PerSample content explicitly, not by
+   silently replacing it. Do not import private training rules or assets.
 
 No standalone Unity project or runtime performance evidence exists in
 this checkout. The previously reviewed private VR template remains
@@ -75,4 +106,5 @@ frozen. No editor, build, full-repository diagnostics or push performed.
 
 Local rollback checkpoints:
 F:/Git/_snapshots/VR_VFXProject-20261127-coroutine and
-F:/Git/_snapshots/VR_VFXProject-20261127-vfx-contract.
+F:/Git/_snapshots/VR_VFXProject-20261127-vfx-contract and
+F:/Git/_snapshots/VR_VFXProject-20261127-vfx-authoring-rate.

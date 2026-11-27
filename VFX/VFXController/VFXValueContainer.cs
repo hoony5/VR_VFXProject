@@ -12,6 +12,7 @@ namespace Salmeun.VFX
         private VFXValueInfo[] _indexedValues;
         private bool _indexValid;
         private VisualEffect _boundEffect;
+        private VisualEffectAsset _boundGraph;
         public VisualEffect BoundEffect => _boundEffect;
 
         public bool MatchesTarget(VisualEffect target) =>
@@ -20,11 +21,27 @@ namespace Salmeun.VFX
         public bool TryBindTarget(VisualEffect target)
         {
             if (!MatchesTarget(target)) return false;
+            if (_boundEffect == target && _boundGraph != target.visualEffectAsset) return false;
+            return TryBindBaseline(target);
+        }
+
+        internal bool TryBindBaseline(VisualEffect target)
+        {
+            if (!MatchesTarget(target)) return false;
             _boundEffect = target;
+            _boundGraph = target.visualEffectAsset;
             return true;
         }
 
         private void OnEnable() => RebuildIndex();
+
+        private void OnValidate()
+        {
+            // Inspector edits (including Undo) may keep the same array
+            // instance while changing a serialized property name.
+            _indexedValues = null;
+            _indexValid = false;
+        }
 
         // Rebuild explicitly after in-place authoring edits; replacing the
         // public legacy array is detected automatically at lookup.
@@ -49,7 +66,7 @@ namespace Salmeun.VFX
             index = new Dictionary<string, VFXValueInfo>(StringComparer.Ordinal);
             foreach (var value in values ?? Array.Empty<VFXValueInfo>())
             {
-                if (value == null) continue;
+                if (value == null) { index.Clear(); return false; }
                 var name = value.PropertyName;
                 if (string.IsNullOrWhiteSpace(name) ||
                     (value is not VFXStringInfo && value.GetExposedPropertyID() == null) ||

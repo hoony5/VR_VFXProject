@@ -57,3 +57,33 @@
   cross-effect ownership, preserve GUID metadata and test package
   contracts without running costly full Unity verification.
 - Rollback: F:/Git/_snapshots/VR_VFXProject-20261127-vfx-contract.
+
+## 2026-11-27 — non-destructive authoring and rate/contact ownership
+
+- Symptoms: graph migration discarded removed/type-changed bindings;
+  inspector actions used stale serialized selections and reference
+  equality for duplicate detection; ray and trigger rates differed by
+  sampling frequency; one proxy/host could clear another's hit state.
+- Cause: graph enumeration was used as a replacement array without a
+  preservation plan, display labels were used as binding keys, and
+  independent contact receivers owned shared target state.
+- Resolution: shared schema and non-mutating migration plan; explicit
+  refusal of destructive schema changes; graph-aware inspector choices,
+  Undo/dirty/prefab recording; canonical identity and target graph
+  guard. Preserve legacy PerSample and add opt-in PerSecond. Integrate
+  integer fractions, keep numeric and discrete output paths separate,
+  and aggregate trait contacts and controller event hosts.
+- Actual verification: scoped sequential no-emit Roslyn diagnostics
+  and Python package source contract check. Nine additional NUnit cases
+  are authored but not executed; no live editor/serialization/visual or
+  physics test was run.
+- Caution: the continuous path uses scaled frame time, not fixed-step
+  contact duration, and discrete threshold integration; do not claim
+  perfect nonlinear frame-rate invariance. Old authored lists are not
+  automatically deduplicated or retuned. New nozzles default to rate
+  mode through editor Reset; old serialized data keeps PerSample.
+- Prevention: treat graph schema migration as a non-destructive
+  transaction, record the true target identity, coalesce contacts at the
+  shared target, and reserve execution/performance conclusions for
+  actual isolated consumer tests.
+- Rollback: F:/Git/_snapshots/VR_VFXProject-20261127-vfx-authoring-rate.

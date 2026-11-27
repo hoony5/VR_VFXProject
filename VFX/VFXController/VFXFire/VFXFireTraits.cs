@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -25,24 +26,54 @@ namespace Salmeun.VFX.Fire
         [SerializeField] private VFXFloatInfo mainParticleInfo;
 
         private float _receiveValue;
+        private readonly Dictionary<VFXInteractValue, double> _integerRemainders = new();
+        private bool _hasContinuousStep;
+        private FireScaleType _lastContinuousScale;
 
-        [ContextMenu("Resolve main particle property")]
-        private void SetMainParticle()
+        private bool TryResolveMainParticle()
         {
             mainParticleInfo = null;
-            if (valueInfo == null || interactValueContainer == null || interactValueContainer.interactItems == null) return;
+            if (valueInfo == null || interactValueContainer == null || interactValueContainer.interactItems == null) return false;
             foreach (var item in interactValueContainer.interactItems)
             {
-                if (item == null || !item.isMainParticle || item.vfxValue == null) continue;
-
-                mainParticleInfo = valueInfo.TryGetFloat(item.vfxValue.displayName, out var info)
-                    ? info
-                    : null;
-                break;
+                if (item == null || !item.isMainParticle) continue;
+                if (mainParticleInfo != null || !item.HasValidBinding || item.propertyType != VFXPropertyType.Float ||
+                    !valueInfo.TryGetFloat(item.BindingName, out var info))
+                {
+                    mainParticleInfo = null;
+                    return false;
+                }
+                mainParticleInfo = info;
             }
+            return true;
         }
 
-        public bool IsValidate(FireType other) => other == fireType;
+        public bool IsValidate(FireType other) => (uint)other <= (uint)FireType.K && other == fireType;
+
+        private bool ValidConfiguration() =>
+            (uint)scaleType <= (uint)FireScaleType.Large &&
+            VFXValueBounds.Finite(smallFireThreshold) && VFXValueBounds.Finite(mediumFireThreshold) &&
+            VFXValueBounds.Finite(largeFireThreshold) && smallFireThreshold >= 0f &&
+            smallFireThreshold <= mediumFireThreshold && mediumFireThreshold <= largeFireThreshold &&
+            largeFireThreshold <= 1f && ValidDifficulty(easyDifficulty) &&
+            ValidDifficulty(normalDifficulty) && ValidDifficulty(hardDifficulty);
+
+        private static bool ValidDifficulty(float value) => VFXValueBounds.Finite(value) && value >= 0f && value <= 1f;
+
+        public override void ResetValue(bool setActive)
+        {
+            base.ResetValue(setActive);
+            // Only the target-wide first/last contact reaches this method.
+            _integerRemainders.Clear();
+            _hasContinuousStep = false;
+        }
+
+        private bool Ready() => !IsReset && isActiveAndEnabled && controller != null &&
+            controller.isActiveAndEnabled && localVFX != null && localVFX.visualEffectAsset != null &&
+            valueInfo != null && valueInfo.MatchesTarget(localVFX) &&
+            interactValueContainer != null && interactValueContainer.interactItems != null &&
+            (interactValueContainer.vfx == null || interactValueContainer.vfx == localVFX) &&
+            ValidConfiguration() && TryResolveMainParticle() && valueInfo.TryBindTarget(localVFX);
 
         private float GetDifficulty()
         {
@@ -58,19 +89,78 @@ namespace Salmeun.VFX.Fire
 
         public override bool IsReceivedFloat(float value)
         {
-            if (IsReset || float.IsNaN(value) || float.IsInfinity(value) ||
-                controller == null || localVFX == null || valueInfo == null ||
-                interactValueContainer == null || interactValueContainer.interactItems == null)
+            if (!VFXValueBounds.Finite(value) || !Ready())
             {
                 _receiveValue = 0;
                 return false;
             }
 
             _receiveValue = value;
-            SetMainParticle();
             CheckFireScaleType();
             UpdateScenarios();
             return true;
+        }
+
+        // Explicit continuous path; authored signed coefficients control the
+        // direction. Integer fractions are retained over the active contact
+        // session. Discrete outputs run once per observed fire-scale change.
+        public bool TryReceiveContinuous(double amount)
+        {
+            if (amount == 0d || double.IsNaN(amount) || double.IsInfinity(amount) || !Ready()) return false;
+            CheckFireScaleType();
+            var difficulty = GetDifficulty();
+            var items = interactValueContainer.interactItems;
+            var applied = false;
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item == null || !item.HasValidBinding) continue;
+                if (item.propertyType != VFXPropertyType.Float && item.propertyType != VFXPropertyType.Int &&
+                    item.propertyType != VFXPropertyType.Vector2 && item.propertyType != VFXPropertyType.Vector3) continue;
+                var remainder = 0d;
+                if (item.propertyType == VFXPropertyType.Int) _integerRemainders.TryGetValue(item, out remainder);
+                if (!item.ApplyContinuous(this, amount * difficulty, ref remainder)) continue;
+                if (item.propertyType == VFXPropertyType.Int) _integerRemainders[item] = remainder;
+                applied = true;
+            }
+            CheckFireScaleType();
+            if (!_hasContinuousStep || _lastContinuousScale != scaleType)
+            {
+                var previous = _hasContinuousStep ? CheckVFXStep(_lastContinuousScale) : VFXStepType.Manually;
+                var step = CheckVFXStep(scaleType);
+                var first = !_hasContinuousStep;
+                _hasContinuousStep = true;
+                _lastContinuousScale = scaleType;
+                for (var i = 0; i < items.Count; i++)
+                {
+                    var item = items[i];
+                    if (item == null || !item.HasValidBinding) continue;
+                    switch (item.propertyType)
+                    {
+                        case VFXPropertyType.Bool:
+                            item.ApplyBool(this, scaleType is FireScaleType.Medium or FireScaleType.Large);
+                            break;
+                        case VFXPropertyType.String when first || previous != step:
+                            item.ApplyString(this, step);
+                            break;
+                        case VFXPropertyType.Curve when first || previous != step:
+                            item.ApplyCurve(this, step);
+                            break;
+                        case VFXPropertyType.Gradient when first || previous != step:
+                            item.ApplyGradient(this, step);
+                            break;
+                    }
+                }
+            }
+            // Preserve the old accepted-interaction notification for a
+            // valid discrete-only configuration, but not for an empty or
+            // entirely invalid binding list.
+            if (applied) return true;
+            foreach (var item in items)
+                if (item != null && item.HasValidBinding &&
+                    item.propertyType is VFXPropertyType.Bool or VFXPropertyType.String or VFXPropertyType.Curve or VFXPropertyType.Gradient)
+                    return true;
+            return false;
         }
 
         public void TryProxyTraitsRecvFloat(float damage)
@@ -95,15 +185,17 @@ namespace Salmeun.VFX.Fire
             else scaleType = FireScaleType.None;
         }
 
-        private VFXStepType CheckVFXStep()
+        private VFXStepType CheckVFXStep() => CheckVFXStep(scaleType);
+
+        private static VFXStepType CheckVFXStep(FireScaleType scale)
         {
-            return scaleType switch
+            return scale switch
             {
                 FireScaleType.None => VFXStepType.Manually,
                 FireScaleType.Small => VFXStepType.Current,
                 FireScaleType.Medium => VFXStepType.Current,
                 FireScaleType.Large => VFXStepType.Next,
-                _ => throw new ArgumentOutOfRangeException(nameof(scaleType))
+                _ => throw new ArgumentOutOfRangeException(nameof(scale))
             };
         }
 
@@ -113,7 +205,7 @@ namespace Salmeun.VFX.Fire
             for (var i = 0; i < items.Count; i++)
             {
                 var result = items[i];
-                if (result == null || result.vfxValue == null) continue;
+                if (result == null || !result.HasValidBinding) continue;
 
                 switch (result.propertyType)
                 {
@@ -121,7 +213,7 @@ namespace Salmeun.VFX.Fire
                         result.ApplyFloat(this, GetDifficulty() * _receiveValue);
                         continue;
                     case VFXPropertyType.Int:
-                        result.ApplyInt(this, (int)_receiveValue);
+                        result.ApplyInt(this, (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, (double)_receiveValue)));
                         continue;
                     case VFXPropertyType.Bool:
                         var weakFire = scaleType is FireScaleType.Small or FireScaleType.None;

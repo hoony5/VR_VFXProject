@@ -87,25 +87,45 @@ Runtime contracts:
 - One ray selects its nearest collider and reports receiver changes.
   A proxy tracks physical contact identity and groups multiple contacts
   from the same interactor. Its first/last contact controls the reset
-  state; enter/exit callbacks are per distinct interactor. Trigger stays
-  retain the 0.1 s throttle, and ray stays retain per-frame sampling.
-  Empty interactionTag means no tag filter. This is not yet a batched
-  multi-ray engine or a frame-rate-independent damage model.
+  state across all proxies owning the same traits. Enter/exit callbacks
+  remain per distinct interactor per proxy; model hit state is aggregated
+  across event hosts. Empty interactionTag means no tag filter.
+- Existing nozzle configurations default to PerSample (legacy). New
+  editor-added nozzles default to PerSecond. Legacy trigger stays retain
+  the 0.1 s throttle and ray stays sample per frame; duplicate samples
+  from the same interactor/traits pair within a frame are coalesced.
+  PerSecond contacts instead integrate signed numeric rates once per
+  active interactor/target in LateUpdate using scaled Time.deltaTime.
+  Integer fractions survive across samples within the contact session;
+  bool and event/curve/gradient outputs are driven by observed scale/step
+  transitions rather than repeated per frame. The onInteract argument
+  is the input amount integrated for that sample, not measured damage.
+  Rate mode is opt-in for existing scenes and uses discrete integration
+  at difficulty boundaries; exact cross-frame equivalence of nonlinear
+  thresholds or contact entry/exit timing is not claimed.
 - Each mutable value container is bound to one live VisualEffect.
   Duplicate names fail closed, event aliases do not change when their
   current event changes, and array replacement refreshes the typed
   index. Call RebuildIndex after in-place edits. Graph type checks
   precede writes; selected numeric axes clamp independently.
-  Migration retains compatible existing entries and authored event
-  aliases. New numeric entries use the full finite type range, while
-  existing serialized limits are unchanged. Configure an explicit
-  finite positive maximum for a main fire-particle scale.
+  Migration is a non-mutating plan followed by explicit application:
+  retain existing ordering, references, labels and authored event aliases;
+  append supported missing properties in stable order. Removed or
+  type-changed bindings, duplicate names and alias collisions block
+  migration instead of deleting authored data. Unsupported graph types
+  are excluded. New numeric entries use the full finite type range, while
+  existing serialized limits are unchanged. Changing a bound graph
+  requires explicit baseline recapture before runtime writes. Configure
+  an explicit finite positive maximum for a main fire-particle scale.
+  The traits inspector provides check/cache actions; the interaction
+  inspector refreshes graph choices and prevents duplicate additions,
+  records Undo and prefab modifications, and confirms bulk removal.
 
 ## Dependencies and package
 
 - Unity 6000.7 / Visual Effect Graph 17.7.0
-- NaughtyAttributes is no longer required; the previous inspector
-  actions are available through Unity ContextMenu commands.
+- NaughtyAttributes is no longer required; property authoring uses
+  built-in inspectors, and play/stop actions use Unity ContextMenu.
 
 The source-only UPM package is `com.salmeun.vfx`, version `0.1.0`.
 The manifest and metadata are checked, but package installation into a
