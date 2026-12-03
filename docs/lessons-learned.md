@@ -163,3 +163,9 @@
   reject missing evidence, and use the real consumer for the remaining
   runtime gates rather than repeatedly preparing more snapshots.
 - Rollback/evidence: F:/Git/_snapshots/VR_VFXProject-20261127-consumer-evidence.
+
+## 2026-12-03 R23 ? leaf PASS did not imply enclosing suite PASS
+
+- Root cause: the earlier checker rejected failed suites only and accepted an empty expected set, orphan cases, and a contradictory testcasecount.
+- Correction: require a nonempty pinned denominator, a single run, suite-owned case nodes, canonical root count when supplied, and Passed results on every suite as well as every expected case. Never infer actual execution from XML structure alone.
+- Verification: seven failing synthetic subcases reproduced; 18/18 checker and preflight regression tests passed after correction. Actual Unity execution and visible effects remain separate gates.

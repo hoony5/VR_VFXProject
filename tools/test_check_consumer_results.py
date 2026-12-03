@@ -109,6 +109,36 @@ class ConsumerEvidenceTests(unittest.TestCase):
         self.write_xml(run_result="Failed")
         self.assertEqual(nunit_results(self.xml, self.expected)["status"], "failed")
 
+    def test_nonpassing_or_missing_suite_result_cannot_be_hidden_by_passed_cases(self):
+        for state in ("Skipped", "Inconclusive", "Warning", "Unknown", None):
+            with self.subTest(state=state):
+                self.write_xml()
+                tree = ET.parse(self.xml)
+                suite = tree.getroot().find("test-suite")
+                if state is None:
+                    suite.attrib.pop("result")
+                else:
+                    suite.set("result", state)
+                tree.write(self.xml, encoding="utf-8")
+                self.assertEqual(gate(lambda: nunit_results(self.xml, self.expected))["status"], "failed")
+
+    def test_cases_must_belong_to_suite_and_declared_count_must_match(self):
+        self.write_xml()
+        tree = ET.parse(self.xml)
+        root = tree.getroot()
+        suite = root.find("test-suite")
+        node = suite[0]
+        suite.remove(node)
+        root.append(node)
+        tree.write(self.xml, encoding="utf-8")
+        self.assertEqual(gate(lambda: nunit_results(self.xml, self.expected))["status"], "failed")
+        self.write_xml(testcasecount=len(self.expected) + 1)
+        self.assertEqual(gate(lambda: nunit_results(self.xml, self.expected))["status"], "failed")
+
+    def test_empty_expected_set_never_becomes_success(self):
+        self.write_xml([])
+        self.assertEqual(gate(lambda: nunit_results(self.xml, set()))["status"], "failed")
+
     def test_missing_and_unsafe_xml_are_distinct(self):
         self.assertEqual(gate(lambda: nunit_results(self.xml, self.expected))["status"], "blocked")
         self.xml.write_bytes(b'<!DOCTYPE test-run [<!ENTITY a "data">]><test-run>&a;</test-run>')

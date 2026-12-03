@@ -115,6 +115,7 @@ def resolved_dependencies(bundle, receipt, payload):
 
 
 def nunit_results(path, expected):
+    require(bool(expected), "Expected NUnit case set must not be empty")
     if not path.is_file():
         raise FileNotFoundError("NUnit XML is missing: " + str(path))
     require(path.stat().st_size <= 8 * 1024 * 1024, "NUnit report exceeds 8 MiB")
@@ -124,8 +125,15 @@ def nunit_results(path, expected):
             "DTD or entity declarations are forbidden")
     root = ET.fromstring(raw)
     require(root.tag == "test-run", "Expected NUnit 3 test-run XML")
+    parents = {child: parent for parent in root.iter() for child in parent}
+    suites = list(root.iter("test-suite"))
+    require(suites and len(list(root.iter("test-run"))) == 1,
+            "Expected a single NUnit run with test suites")
+    require(all(parents[suite].tag in ("test-run", "test-suite") for suite in suites),
+            "Invalid NUnit suite hierarchy")
     cases = {}
     for node in root.iter("test-case"):
+        require(parents[node].tag == "test-suite", "NUnit case outside a test suite")
         name = node.get("fullname", "")
         name = re.sub(r"\((True|False)\)$", lambda m: "(" + m[1].lower() + ")", name)
         require(name and name not in cases, "Missing or duplicate NUnit case identity: " + name)
@@ -138,11 +146,15 @@ def nunit_results(path, expected):
               "inconclusive": sum(result == "Inconclusive" for result in cases.values()),
               "skipped": sum(result == "Skipped" for result in cases.values())}
     summary_ok = all(root.get(key) == str(value) for key, value in counts.items())
+    if "testcasecount" in root.attrib:
+        summary_ok = summary_ok and root.get("testcasecount") == str(counts["total"])
+    suite_results_ok = all(s.get("result") == "Passed" for s in suites)
     passed = (not missing and not unexpected and not nonpassed and summary_ok and
-              root.get("result") == "Passed" and not any(s.get("result") == "Failed" for s in root.iter("test-suite")))
+              root.get("result") == "Passed" and suite_results_ok)
     return {"status": "passed" if passed else "failed", "expected": len(expected), **counts,
             "missing": missing, "unexpected": unexpected, "nonpassed": nonpassed,
-            "summaryMatches": summary_ok, "runResult": root.get("result"), "xml": fingerprint(raw)}
+            "summaryMatches": summary_ok, "suiteResultsMatch": suite_results_ok,
+            "runResult": root.get("result"), "xml": fingerprint(raw)}
 
 
 def gate(action):

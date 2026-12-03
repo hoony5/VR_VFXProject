@@ -56,3 +56,9 @@ manual gates in docs/consumer-smoke.md.
 - NUnit evidence: blocked; no EditMode.xml.
 - New checker regressions: 8/8 Python tests passed.
 - Runtime: not executed. No consumer changes, no editor or build.
+
+## 2026-12-03 R23 ? strict NUnit evidence hierarchy
+
+The automated checker now rejects an empty expected case set, cases not directly contained in a test suite, malformed suite hierarchy, multiple test-run roots, inconsistent optional testcasecount and any suite result other than Passed. A passing leaf list and top-level summary cannot conceal a skipped, inconclusive, warning, unknown or missing suite result. The existing pinned source/lockfile/exact-case checks are unchanged.
+
+Synthetic regression: 18/18 Python tool tests passed (11 checker and 7 preflight). The source package audit passed for 59 C# sources, five assembly definitions and 76 GUIDs. Seven failing subcases were reproduced before the correction. This is evidence-parser and source-only verification, not a Unity editor import, NUnit execution, GPU/PlayMode or performance result.
